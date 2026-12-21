@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 python3 checks/equations.py | diff -u lean/Bounds.lean -
 python3 checks/stake.py | diff -u lean/StakeGuards.lean -
 python3 checks/collateral.py | diff -u lean/Collateral.lean -
+python3 checks/fees.py | diff -u lean/FeeGuard.lean -
 lake build
 lake env lean -DwarningAsError=true lean/Axioms.lean | diff -u checks/axioms.txt -
 export INVENTORY

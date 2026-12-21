@@ -1,7 +1,7 @@
 # Cardano ledger rules in Lean
 
 This library formalizes transaction interval membership, native-script time
-conditions, four stake account edits and collateral accounting. Slots and
+conditions, four stake account edits and the fee and collateral checks. Slots and
 coin amounts are natural numbers. Interval endpoints are independently optional.
 
 | Rule | True exactly when | Lean theorem |
@@ -15,6 +15,8 @@ coin amounts are natural numbers. Interval endpoints are independently optional.
 | [Registration with special vote](lean/CardanoStake.lean) | The credential is absent and the amount equals the price | `NodeSpec.Stake.join_vote_iff` |
 | [Collateral minimum](lean/CardanoCollateral.lean) | The charge covers the fee percentage rounded up to whole lovelace | `NodeSpec.Collateral.minimum_iff`, `minimum_tight` |
 | [Net collateral](lean/CardanoCollateral.lean) | The input coin equals the return plus the charge and any declared amount matches the charge | `NodeSpec.Collateral.charge_iff` |
+| [Fee and conditional collateral](lean/CardanoFees.lean) | The fee reaches its minimum and a nonempty redeemer map implies the collateral checks | `NodeSpec.Fees.check_iff`, `empty_iff`, `nonempty_iff` |
+| [Linear fee](lean/CardanoFees.lean) | Under the zero-cost conditions below, the paid fee reaches `a * bytes + b` | `NodeSpec.Fees.linear_iff` |
 
 For the interval [20, 42), a start lock of 20 and an expiry lock of 42
 both pass. Slot 42 itself falls outside the interval. With both endpoints
@@ -37,6 +39,8 @@ The interval can even be empty or reversed.
 | [DELEG-delegate](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Certs.lagda.md#L447-L454) | `Stake.delegate-sound`, `delegate-complete` | `Conway.delegation` |
 | [collateralCheck](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L436-L445) | `Minimum.minimum-sound`, `minimum-complete` | `Conway.collateral` |
 | [collateralBalance and totalCollateral](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L436-L445) | `Minimum.settlement-sound`, `settlement-complete` | `Conway.settlement` |
+| [UTXO-inductive](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L565-L615) | `Fees.fees-sound`, `fees-complete`, `decompose`, `assemble` | `Conway.fees` |
+| [minfee](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L181-L187) | `Linear.linear-sound`, `linear-complete` | `Conway.linearFee` |
 
 Agda imports the pinned relations directly. In safe mode it proves that
 both directions for the [bounds](agda/Bounds.agda), [stake guards](agda/StakeGuards.agda)
@@ -49,7 +53,9 @@ verbatim into [Lean equations](lean/Bounds.lean). The [stake renderer](checks/st
 maps Agda products and sums to conjunction and disjunction in
 [Lean](lean/StakeGuards.lean), preserving implication and equality.
 The [collateral renderer](checks/collateral.py) copies the inequality verbatim
-and translates the optional declaration and coin equation.
+and translates the optional declaration and coin equation. The
+[fee renderer](checks/fees.py) maps products in the [fee rule](agda/FeeGuard.agda)
+to conjunctions, preserving the conditional.
 The remaining trust boundary includes the renderers
 and the interpretation of natural numbers, optional values and propositions
 in the two languages. Neither kernel checks the other kernel's proof terms.
@@ -139,6 +145,60 @@ fails. Returning all 7 makes an explicit zero valid. These statements
 concern the balance and declaration premises. Input availability, the
 other collateral checks and transaction acceptance remain separate.
 
+## Fee and conditional collateral
+
+`NodeSpec.Fees.check ops resolved minimum` decides [two UTXO premises](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L582-L587).
+Supply the result of `minfee pp utxo tx`. Equality passes. The fee check
+always applies. Collateral is required here precisely when the
+[redeemer map](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Transaction.lagda.md#L220-L225)
+has an entry. An encoded empty map and an omitted field that decodes to an
+empty map both give count zero. The proof starts after decoding.
+
+For the projection, supply the paid fee, percentage, number of redeemer
+entries, number of collateral input keys and optional declared total.
+Zero counts must correspond exactly to the empty sets in the Agda premises.
+Give one key-lock result per output in the range of the restricted UTxO.
+Use the full input and return balances described above, together with the
+value model's coin projection, injection, addition and equality. Lean
+computes the net charge and checks full value equality, the rounded
+minimum, coin conservation and the declaration. The caller must resolve
+these data consistently with the ledger.
+
+For example, with fee and minimum both 3, 150% collateral and one redeemer,
+an input of 7 and return of 2 meet the threshold exactly. Losing a token
+in the return fails the full balance check even if the coin amounts match.
+With no redeemers these two premises check only the fee.
+
+Agda extracts the pair from `UTXO-inductive` and reconstructs the transition
+given the checked pair, all remaining generated premises and the same
+UTXOS step. The pair alone says nothing about input availability, the
+maximum number of collateral inputs, script evaluation or validity of the
+whole transaction.
+
+### When the minimum is linear
+
+For arbitrary natural coefficients `a` and `b` and transaction size `bytes`,
+`linearMinimum a b bytes` computes `a * bytes + b`. With coefficients 2
+and 5 and size 3, 11 passes and 10 fails. At size zero the minimum is 5.
+
+Agda derives this specialization of `minfee` and the conditional collateral
+premise under three conditions.
+
+1. The redeemer map is empty. Agda proves the sum of execution units is
+   equivalent to the identity of their commutative monoid.
+2. At the selected prices, [the abstract execution fee](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Abstract.lagda.md#L45-L51)
+   is zero on every unit value equivalent to that identity. The interface
+   permits a constant fee of 1, so emptiness alone cannot establish this.
+3. Either the reference script size is zero or the reference base price
+   per byte is zero. In the latter case Agda proves zero cost for all sizes
+   by induction on the [pricing tiers](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Fees.lagda.md#L65-L91).
+   A safe reflection macro names the local recursive function. `tier-start`
+   checks its connection to the public function by definitional equality.
+
+Lean checks the empty-redeemer decision with this supplied linear minimum.
+The coefficients, transaction size and cost assumptions must come from the
+same ledger context. This result does not compute general script pricing.
+
 ## Tracking upstream
 
 The [daily comparison](https://github.com/lambdasistemi/cardano-lean/actions/workflows/upstream.yml)
@@ -158,7 +218,7 @@ The controls change one boundary at a time and require both kernels to reject th
 corresponding proofs after the changed equations compile.
 Use `nix develop` for Lean 4.35.0 and `bash checks/check.sh` while editing.
 
-Import `CardanoInterval`, `CardanoTimelock`, `CardanoStake`, `CardanoCollateral` or
+Import `CardanoInterval`, `CardanoTimelock`, `CardanoStake`, `CardanoCollateral`, `CardanoFees` or
 `Correspondence` from the `cardanoLean` Lake package. Other script constructors provide
 context. Decoding, pool and credential DRep delegation, whole transaction
 acceptance and node equivalence are outside the proved scope.

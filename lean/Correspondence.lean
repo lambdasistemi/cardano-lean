@@ -1,3 +1,5 @@
+import CardanoFees
+import FeeGuard
 import CardanoCollateral
 import Collateral
 import CardanoStake
@@ -98,5 +100,21 @@ theorem settlement (inputs : Nat) (returned declared : Option Nat) (charge : Nat
     NodeSpec.Collateral.validCharge inputs returned declared charge ↔
       settlementGuard inputs (returned.getD 0) charge declared := by
   simp [NodeSpec.Collateral.charge_iff, settlementGuard]
+
+open NodeSpec.Fees
+
+theorem fees {V : Type} [DecidableEq V] (ops : Operations V) (r : Resolved V) (minimum : Nat) :
+    check ops r minimum = true ↔
+      feeGuard minimum r.fee (r.redeemerCount ≠ 0) (r.collateralCount ≠ 0)
+        (∀ k ∈ r.keyLocks, k = true) (balanced ops r)
+        (collateralBound r.fee r.percent (charge ops r))
+        (settlementGuard (ops.coin r.inputs) (ops.coin r.outputs) (charge ops r) r.declared) := by
+  simp only [check_iff, conditions, feeGuard, collateral, settlement, Option.getD_some]
+
+theorem linearFee {V : Type} [DecidableEq V] (ops : Operations V) (r : Resolved V)
+    (slope fixed bytes : Nat) (empty : r.redeemerCount = 0) :
+    check ops r (linearMinimum slope fixed bytes) = true ↔
+      linearGuard slope fixed bytes r.fee := by
+  simp only [linear_iff ops r slope fixed bytes empty, linearGuard]
 
 end Conway

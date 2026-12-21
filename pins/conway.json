@@ -7,7 +7,11 @@
     "src/Ledger/Conway/Specification/Certs.lagda.md": "96b1588197df044efa6daf74dc45bec11db4d1bcfc594f07f009e8775d3a8bb2",
     "src/Ledger/Conway/Specification/Transaction.lagda.md": "ec0a5c8b0f9043f9d615d3c2adb307587aebb3eb0279ed3e82392bc70572cefa",
     "src/Prelude.lagda.md": "de7fdcf2d3b30954a325fae23030bc84fe901166722d09f5d5806af8e5abec41",
-    "src/Ledger/Conway/Specification/TokenAlgebra/Base.lagda.md": "d6966481926bad467295a281001922307d7466258f1a444329766819e63df50f"
+    "src/Ledger/Conway/Specification/TokenAlgebra/Base.lagda.md": "d6966481926bad467295a281001922307d7466258f1a444329766819e63df50f",
+    "src/Ledger/Conway/Specification/Fees.lagda.md": "cb41d98fd7476e8e098a1c081231bb52f09e69ddceee0b83e8b05b2228f0fc43",
+    "src/Ledger/Conway/Specification/PParams.lagda.md": "5d725e57a1528a51a6215d08144c28af78a7c3e8306c199a40be2f422872177a",
+    "src/Ledger/Conway/Specification/Abstract.lagda.md": "b28f53fd7047ee972ef5b051ea05c18d6ac471df7bc586b40d80d755eb7c6d21",
+    "src/Ledger/Conway/Specification/Script/Base.lagda.md": "182f749556bb5e1afbfb5aa0208fade39a36a3477a47a9dd97f962b0d3ef9641"
   },
   "rules": {
     "interval": {
@@ -218,6 +222,128 @@
       "model": "CardanoCollateral NodeSpec.Collateral.charge_iff",
       "bridge": "Correspondence Conway.settlement",
       "review": "For every body and UTxO keep full value balance as a premise. Restrict inputs to collateral keys. An absent return contributes zero, a present return contributes its coin value. The charge is the natural difference. Balance implies inputs equal return plus charge. An absent declaration passes, a present declaration must equal charge, including zero."
+    },
+    "fees": {
+      "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+      "line": 565,
+      "declaration": "UTXO-inductive",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 184,
+          "declaration": "minfee"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 436,
+          "declaration": "collateralCheck"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 585,
+          "declaration": "∙ minfee pp utxo tx ≤"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 586,
+          "declaration": "∙ (txrdmrs ˢ ≢ ∅ →"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 615,
+          "declaration": "unquoteDecl UTXO-premises"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 225,
+          "declaration": "txrdmrs"
+        }
+      ],
+      "agda": [
+        "Fees.fees-sound",
+        "Fees.fees-complete"
+      ],
+      "model": "CardanoFees NodeSpec.Fees.check_iff",
+      "bridge": "Correspondence Conway.fees",
+      "review": "Fee reaches the supplied minimum, including equality, for every transaction. Only a nonempty redeemer map triggers collateral checks. Require nonempty collateral inputs, key locks on resolved outputs, full value equality, sufficient net coin and exact declaration if present. Fees.decompose and Fees.assemble preserve all other premises and the UTXOS step.",
+      "also": [
+        "CardanoFees NodeSpec.Fees.empty_iff",
+        "CardanoFees NodeSpec.Fees.nonempty_iff"
+      ]
+    },
+    "linearFee": {
+      "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+      "line": 184,
+      "declaration": "minfee",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 59,
+          "declaration": "totExUnits"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 181,
+          "declaration": "refScriptsSize"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 585,
+          "declaration": "∙ minfee pp utxo tx ≤"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 225,
+          "declaration": "txrdmrs"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 234,
+          "declaration": "txsize"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Fees.lagda.md",
+          "line": 65,
+          "declaration": "scriptsCost"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Fees.lagda.md",
+          "line": 81,
+          "declaration": "scriptsCostAux acl curTierPrice n (acc rs)"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/PParams.lagda.md",
+          "line": 189,
+          "declaration": "a"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/PParams.lagda.md",
+          "line": 190,
+          "declaration": "b"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/PParams.lagda.md",
+          "line": 197,
+          "declaration": "minFeeRefScriptCoinsPerByte"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Abstract.lagda.md",
+          "line": 48,
+          "declaration": "txscriptfee"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Script/Base.lagda.md",
+          "line": 41,
+          "declaration": "⦃ ExUnit-CommutativeMonoid"
+        }
+      ],
+      "agda": [
+        "Linear.linear-sound",
+        "Linear.linear-complete"
+      ],
+      "model": "CardanoFees NodeSpec.Fees.linear_iff",
+      "bridge": "Correspondence Conway.linearFee",
+      "review": "For arbitrary natural slope, fixed term, byte size and fee, equality passes. Assume empty redeemers, abstract execution pricing zero on all units equivalent to the monoid identity, and either no reference bytes or zero reference base price. Agda derives the linear minimum and discharges conditional collateral."
     }
   }
 }

@@ -23,3 +23,9 @@ import Correspondence
 #print axioms NodeSpec.Collateral.minimum_tight
 #print axioms NodeSpec.Collateral.charge_iff
 #print axioms Conway.settlement
+#print axioms NodeSpec.Fees.check_iff
+#print axioms Conway.fees
+#print axioms NodeSpec.Fees.empty_iff
+#print axioms NodeSpec.Fees.nonempty_iff
+#print axioms NodeSpec.Fees.linear_iff
+#print axioms Conway.linearFee

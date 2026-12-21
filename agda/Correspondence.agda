@@ -285,3 +285,164 @@ module Minimum (txs : TransactionStructure) (abs : AbstractFunctions txs) where
 
     settlement-complete : Balanced × B.settlement inputs refund (V.collateralFees b u) totalCollateral → Charged
     settlement-complete (bal , _ , dec) = bal , declared-complete dec
+
+import FeeGuard
+
+module Fees (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  open TransactionStructure txs
+  module V = U txs abs
+  module Net = Minimum txs abs
+  module B = FeeGuard
+
+  -- Infer the product shape from the identity on the generated premises.
+  -- Keep the first three and all premises after the conditional.
+  withoutFees : ∀ {A B C D E F : Set} →
+    (A × B × C × D × E × F → A × B × C × D × E × F) → Set
+  withoutFees {A} {B} {C} {F = F} _ = A × B × C × F
+
+  module _ (env : V.UTxOEnv) (st : V.UTxOState) (tx : Tx) where
+    open Tx tx
+    open TxBody body
+    open TxWitnesses wits
+    pp = V.UTxOEnv.pparams env
+    u = V.UTxOState.utxo st
+    minimum = V.minfee pp u tx
+    active = txrdmrs ˢ ≢ ∅
+    nonempty = collateralInputs ≢ ∅
+    keys = All (λ (addr , _) → isVKeyAddr addr) (range (u ∣ collateralInputs))
+    balanced = V.collateralBalance body u
+    charge = V.collateralFees body u
+    threshold = Collateral.collateral txFee (PParams.collateralPercentage pp) charge
+    accounted = Collateral.settlement (Net.inputs body u) (Net.refund body u) charge totalCollateral
+    Pair = minimum ≤ txFee × (active → V.collateralCheck pp tx u)
+
+    Checks = nonempty × keys × balanced × threshold × accounted
+
+    unpack : V.collateralCheck pp tx u → Checks
+    unpack (k , b , bound , total , i) =
+      i , k , b , bound , proj₂ (Net.settlement-sound body u (b , total))
+
+    pack : Checks → V.collateralCheck pp tx u
+    pack (i , k , b , bound , amount) =
+      k , b , bound , proj₂ (Net.settlement-complete body u (b , amount)) , i
+
+    fees-sound : Pair → B.fees minimum txFee active nonempty keys balanced threshold accounted
+    fees-sound (fee , test) = fee , λ h → unpack (test h)
+
+    fees-complete : B.fees minimum txFee active nonempty keys balanced threshold accounted → Pair
+    fees-complete (fee , test) = fee , λ h → pack (test h)
+
+    Guard = B.fees minimum txFee active nonempty keys balanced threshold accounted
+    H = proj₁ (V.UTXO-premises {Γ = env} {s = st} {tx = tx})
+    Rest = withoutFees (λ (h : H) → h)
+
+    decompose : ∀ {after} → env V.⊢ st ⇀⦇ tx ,UTXO⦈ after →
+      Guard × Rest × env V.⊢ st ⇀⦇ tx ,UTXOS⦈ after
+    decompose (V.UTXO-inductive (a , b , c , fee , test , d , e , f , g , h , i , j , k , l , m , n , o , p , q , step)) =
+      fees-sound (fee , test) , (a , b , c , d , e , f , g , h , i , j , k , l , m , n , o , p , q) , step
+
+    assemble : ∀ {after} → Guard × Rest × env V.⊢ st ⇀⦇ tx ,UTXOS⦈ after →
+      env V.⊢ st ⇀⦇ tx ,UTXO⦈ after
+    assemble (guard , (a , b , c , d , e , f , g , h , i , j , k , l , m , n , o , p , q) , step)
+      with fees-complete guard
+    ... | fee , test = V.UTXO-inductive
+      (a , b , c , fee , test , d , e , f , g , h , i , j , k , l , m , n , o , p , q , step)
+
+    opaque
+      unfolding V.collateralBalance
+      value-equation : balanced ≡
+        (V.balance (u ∣ collateralInputs) ≡ V.balance (V.collateralOuts body) +ᵛ inject charge)
+      value-equation = refl
+
+    net-equation : charge ≡ V.cbalance (u ∣ collateralInputs) ∸ V.cbalance (V.collateralOuts body)
+    net-equation = trans (Net.net body u)
+      (cong (Net.inputs body u ∸_) (sym (Net.return-coin body u)))
+
+import Ledger.Conway.Specification.Fees as Pricing
+open import Data.Rational using (0ℚ)
+import Data.Rational.Properties as Q
+import Data.Nat.Properties as N
+import Data.Nat.Induction as Ind
+open import Ledger.Prelude.Numeric using (fromℕ⁺)
+
+import Algebra
+import Agda.Builtin.Reflection as R
+open import Data.Rational using (ℚ)
+open import Induction.WellFounded using (Acc; acc)
+
+-- Expose the local worker of the pinned scriptsCost definition. This
+-- macro only names a function. Its application is checked by refl below.
+macro
+  worker : R.Term → R.Term → R.TC ⊤
+  worker (R.def f args) hole = R.bindTC (R.getDefinition f) λ where
+    (R.function (R.clause _ _ (R.def helper _) ∷ [])) → R.unify hole (R.def helper args)
+    _ → R.typeError (R.strErr "review scriptsCost equation" ∷ [])
+  worker _ _ = R.typeError (R.strErr "expected scriptsCost application" ∷ [])
+
+module Linear (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  open TransactionStructure txs
+  open AbstractFunctions abs
+  module V = U txs abs
+  open Properties using (∅-finite)
+  module _ (pp : PParams) (u : UTxO) (tx : Tx) where
+    open Tx tx
+    open TxWitnesses wits
+    open PParams pp
+    module Units = Algebra.CommutativeMonoid (Conversion.toBundle ExUnit-CommutativeMonoid)
+    zero-units = Units.ε
+    empty-units : txrdmrs ˢ ≡ ∅ →
+      Units._≈_ (V.totExUnits tx) zero-units
+    empty-units empty = indexedSum-cong {M = ExUnits} {f = proj₂ ∘ proj₂}
+      {x = (txrdmrs ˢ) ᶠˢ} {y = ∅ , ∅-finite}
+      (subst (λ X → X ≡ᵉ ∅) (sym empty) (id , id))
+
+    opaque
+      unfolding V.minfee
+      linear : txscriptfee prices (V.totExUnits tx) ≡ 0 →
+        Pricing.scriptsCost pp (V.refScriptsSize u tx) ≡ 0 →
+        V.minfee pp u tx ≡ a * txsize +ℕ b
+      linear noExec noRef rewrite noExec | noRef | N.+-identityʳ (a * txsize +ℕ b) = N.+-identityʳ _
+
+    zero-bytes : Pricing.scriptsCost pp 0 ≡ 0
+    zero-bytes rewrite Q.*-zeroˡ minFeeRefScriptCoinsPerByte = refl
+
+    tier : ℕ → ℚ → ℚ → (n : ℕ) → Acc _<′_ n → Coin
+    tier size = worker (Pricing.scriptsCost pp size)
+
+    tier-start : ∀ n → Pricing.scriptsCost pp n ≡
+      tier n 0ℚ minFeeRefScriptCoinsPerByte n (Ind.<′-wellFounded n)
+    tier-start _ = refl
+
+    open import Agda.Builtin.FromNat using (Number)
+    import Data.Rational.Literals as Lit
+    open Number Lit.number renaming (fromNat to fromℕ)
+
+    free-tier : ∀ size n (wf : Acc _<′_ n) → tier size 0ℚ 0ℚ n wf ≡ 0
+    free-tier size n (acc rs) with n ≤? fromℕ⁺ refScriptCostStride
+    ... | yes _ rewrite Q.*-zeroʳ (fromℕ n) = refl
+    ... | no p rewrite Q.*-zeroʳ (fromℕ (fromℕ⁺ refScriptCostStride))
+                     | Q.*-zeroʳ refScriptCostMultiplier = free-tier size _ (rs _)
+
+    zero-price : ∀ n → minFeeRefScriptCoinsPerByte ≡ 0ℚ → Pricing.scriptsCost pp n ≡ 0
+    zero-price n free rewrite tier-start n | free = free-tier n n (Ind.<′-wellFounded n)
+
+    module B = FeeGuard
+    open TxBody body using (txFee)
+    Empty = txrdmrs ˢ ≡ ∅
+    ZeroExecution = ∀ units → Units._≈_ units zero-units → txscriptfee prices units ≡ 0
+    FreeReferences = V.refScriptsSize u tx ≡ 0 ⊎ minFeeRefScriptCoinsPerByte ≡ 0ℚ
+    Pair = V.minfee pp u tx ≤ txFee × (txrdmrs ˢ ≢ ∅ → V.collateralCheck pp tx u)
+
+    module _ (empty : Empty) (price : ZeroExecution) (refs : FreeReferences) where
+      specialized : V.minfee pp u tx ≡ a * txsize +ℕ b
+      specialized = linear (price _ (empty-units empty)) (free refs)
+        where
+        free : FreeReferences → Pricing.scriptsCost pp (V.refScriptsSize u tx) ≡ 0
+        free (inj₁ small) = trans (cong (Pricing.scriptsCost pp) small) zero-bytes
+        free (inj₂ cheap) = zero-price (V.refScriptsSize u tx) cheap
+
+      linear-sound : Pair → B.linearFee a b txsize txFee
+      linear-sound (paid , _) = subst (_≤ txFee) specialized paid
+
+      linear-complete : B.linearFee a b txsize txFee → Pair
+      linear-complete paid = subst (_≤ txFee) (sym specialized) paid , λ active → ⊥-elim (active empty)

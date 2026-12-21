@@ -35,7 +35,9 @@ and translator dependencies in the consuming projects.
    `python3 checks/equations.py > lean/Bounds.lean`. For [stake
    guards](agda/StakeGuards.agda), use `python3 checks/stake.py >
    lean/StakeGuards.lean`. Regenerate the [collateral bound](agda/Collateral.agda)
-   with `python3 checks/collateral.py > lean/Collateral.lean`. Review the
+   with `python3 checks/collateral.py > lean/Collateral.lean`. For the
+   [fee guard](agda/FeeGuard.agda), use `python3 checks/fees.py >
+   lean/FeeGuard.lean`. Review the
    projection of both state and certificate
    inputs, especially missing amounts. Keep the syntax accepted
    by the renderer small enough to review. Prove the corresponding Lean
