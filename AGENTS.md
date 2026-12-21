@@ -62,6 +62,25 @@ and translator dependencies in the consuming projects.
    `python3 checks/addresses.py > lean/AddressGuard.lean`. Include the
    optional return and all withdrawal accounts. Preserve the distinction
    between outer presence and successful upper-slot conversion.
+   Regenerate [value accounting](agda/ValueGuard.agda) with
+   `python3 checks/value.py > lean/ValueGuard.lean`. Check the signs of both
+   deposit differences and the ordinary and collateral balance projections.
+   Regenerate [UTXOS](agda/ScriptsGuard.agda) with
+   `python3 checks/scripts.py > lean/ScriptsGuard.lean`. Check the fee and
+   all state fields in both branches and the scope of ValidCertDeposits.
+   Regenerate [map membership](agda/MapGuard.agda) with
+   `python3 checks/entry.py > lean/MapGuard.lean`. Test collisions before
+   and after removing inputs from each branch.
+   For [the combined transition](lean/CardanoTransition.lean), check the
+   shared membership predicates, fee, charge and donation in both branches.
+   Preserve the upstream determinism proofs without map extensionality.
+   Check [lookup resolution](lean/CardanoResolution.lean) against domain
+   inclusion on all three input sets. Compare both branches with a missing
+   reference and a stale supplied domain.
+   Regenerate [generated output membership](agda/GeneratedGuard.agda) with
+   `python3 checks/generated.py > lean/GeneratedGuard.lean`. Preserve
+   repeated outputs, the return index and each withdrawal account. Check
+   the aligned record projections on both branches.
    Review the projection of both state and certificate
    inputs, especially missing amounts. Keep the syntax accepted
    by the renderer small enough to review. Prove the corresponding Lean

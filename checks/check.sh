@@ -15,6 +15,10 @@ python3 checks/inputs.py | diff -u lean/InputsGuard.lean -
 python3 checks/resources.py | diff -u lean/ResourceGuard.lean -
 python3 checks/combined.py | diff -u lean/CombinedGuard.lean -
 python3 checks/addresses.py | diff -u lean/AddressGuard.lean -
+python3 checks/value.py | diff -u lean/ValueGuard.lean -
+python3 checks/scripts.py | diff -u lean/ScriptsGuard.lean -
+python3 checks/entry.py | diff -u lean/MapGuard.lean -
+python3 checks/generated.py | diff -u lean/GeneratedGuard.lean -
 lake build
 lake env lean -DwarningAsError=true lean/Axioms.lean | diff -u checks/axioms.txt -
 export INVENTORY

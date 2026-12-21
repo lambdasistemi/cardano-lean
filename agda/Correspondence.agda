@@ -1243,3 +1243,286 @@ module UpperMapping (txs : TransactionStructure) (abs : AbstractFunctions txs) w
 
   literal : ∀ (env : V.UTxOEnv) (st : V.UTxOState) (tx : Tx) → C.TimeConversion env st tx
   literal env st tx (_ , h) = present {proj₂ (TxBody.txVldt (Tx.body tx))} h
+
+import ValueGuard
+import Data.Integer as Int
+import Data.Integer.Properties as IntProps
+
+module Accounting (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  open TransactionStructure txs
+  open Certs govStructure using (DecEq-DepositPurpose)
+  open import Data.Nat using (_∸_; zero; suc)
+  module V = U txs abs
+  module AddrChecks = Addresses txs abs
+  module C = Combined txs abs
+  module B = ValueGuard
+
+  refund-part : ∀ m n → (n ∸ m) ≡ negPart (m Int.⊖ n)
+  refund-part zero zero = refl
+  refund-part zero (suc n) = refl
+  refund-part (suc m) zero = refl
+  refund-part (suc m) (suc n) =
+    trans (refund-part m n) (sym (cong negPart (IntProps.[1+m]⊖[1+n]≡m⊖n m n)))
+
+  module _ (env : V.UTxOEnv) (st : V.UTxOState) (tx : Tx) where
+    open Tx tx
+    open TxBody body
+    pp = V.UTxOEnv.pparams env
+    deps = V.UTxOState.deposits st
+    before = getCoin deps
+    after = getCoin (V.updateDeposits pp body deps)
+    spent = V.balance (V.UTxOState.utxo st ∣ txIns)
+    paid = V.balance (V.outs body)
+    withdrawals = getCoin txWithdrawals
+
+    consumed-eq : V.consumed pp st body ≡
+      ((spent +ᵛ mint) +ᵛ inject (before ∸ after)) +ᵛ inject withdrawals
+    consumed-eq = cong (λ n → ((spent +ᵛ mint) +ᵛ inject n) +ᵛ inject withdrawals)
+      (sym (refund-part after before))
+
+    produced-eq : V.produced pp st body ≡
+      ((paid +ᵛ inject txFee) +ᵛ inject (after ∸ before)) +ᵛ inject txDonation
+    produced-eq = cong (λ n → ((paid +ᵛ inject txFee) +ᵛ inject n) +ᵛ inject txDonation)
+      (sym (∸≡posPart⊖ {after} {before}))
+
+    Pair = C.Conservation env st tx × C.NoCoinMint env st tx
+    Guard = B.value _+ᵛ_ inject coin spent mint paid withdrawals txFee txDonation before after
+
+    sound : Pair → B.value _+ᵛ_ inject coin spent mint paid withdrawals txFee txDonation before after
+    sound (eq , z) = trans (sym consumed-eq) (trans eq produced-eq) , z
+
+    complete : B.value _+ᵛ_ inject coin spent mint paid withdrawals txFee txDonation before after → Pair
+    complete (eq , z) = trans consumed-eq (trans eq (sym produced-eq)) , z
+
+    Covered = AddrChecks.Covered env st tx × Guard
+
+    module _ {post : V.UTxOState} where
+      Step = env V.⊢ st ⇀⦇ tx ,UTXO⦈ post
+      Next = env V.⊢ st ⇀⦇ tx ,UTXOS⦈ post
+
+      decompose : Step → Covered × Next
+      decompose h with AddrChecks.decompose env st tx h
+      ... | prev , (g , m , _) , step = (prev , sound (g , m)) , step
+
+      assemble : Covered × Next → Step
+      assemble ((prev , guard) , step) with complete guard
+      ... | g , m = AddrChecks.assemble env st tx
+        (prev , (g , m , UpperMapping.literal txs abs env st tx) , step)
+
+      exact : Step ⇔ (Covered × Next)
+      exact = mk⇔ decompose assemble
+
+import ScriptsGuard
+
+module PhaseTwo (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  open TransactionStructure txs
+  open SV txs abs using (collectP2ScriptsWithContext; evalP2Scripts)
+  open Certs govStructure using (DecEq-DepositPurpose)
+  module B = ScriptsGuard
+  module V = U txs abs
+  module Previous = Accounting txs abs
+
+  module _ (env : V.UTxOEnv) (st : V.UTxOState) (tx : Tx) where
+    open Tx tx
+    open TxBody body
+    open V.UTxOState st
+    pp = V.UTxOEnv.pparams env
+    evaluated = evalP2Scripts (collectP2ScriptsWithContext pp tx utxo)
+    certOK = V.ValidCertDeposits pp deposits txCerts
+    ordinary = V.⟦ (utxo ∣ txIns ᶜ) ∪ˡ V.outs body , fees Nat.+ txFee ,
+      V.updateDeposits pp body deposits , donations Nat.+ txDonation ⟧ᵘ
+    collateral = V.⟦ (utxo ∣ collateralInputs ᶜ) ∪ˡ V.collateralOuts body ,
+      fees Nat.+ V.collateralFees body utxo , deposits , donations ⟧ᵘ
+
+    module _ {post : V.UTxOState} where
+      Step = env V.⊢ st ⇀⦇ tx ,UTXOS⦈ post
+      Guard = B.scripts evaluated isValid certOK ordinary collateral post
+
+      sound : Step → B.scripts evaluated isValid certOK ordinary collateral post
+      sound (V.Scripts-Yes (c , e , ok)) = inj₁ (c , e , ok , refl)
+      sound (V.Scripts-No (e , bad)) = inj₂ (e , bad , refl)
+
+      complete : B.scripts evaluated isValid certOK ordinary collateral post → Step
+      complete (inj₁ (c , e , ok , refl)) = V.Scripts-Yes (c , e , ok)
+      complete (inj₂ (e , bad , refl)) = V.Scripts-No (e , bad)
+
+      StepUTXO = env V.⊢ st ⇀⦇ tx ,UTXO⦈ post
+      exact : StepUTXO ⇔ (Previous.Covered env st tx × Guard)
+      exact = mk⇔
+        (λ h → let g , s = Previous.decompose env st tx h in g , sound s)
+        (λ where (g , s) → Previous.assemble env st tx (g , complete s))
+
+import MapGuard
+
+module MapUpdate (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  open TransactionStructure txs
+  open Equivalence using (to; from)
+  module B = MapGuard
+  module V = U txs abs
+  module P2 = PhaseTwo txs abs
+
+  module _ (old : UTxO) (spent : ℙ TxIn) (generated : UTxO) (k : TxIn) (o : TxOut) where
+    left = old ∣ spent ᶜ
+    updated = left ∪ˡ generated
+    kept = k ∉ spent
+    prior = (k , o) ∈ old ˢ
+    present = k ∈ dom old
+    fresh = (k , o) ∈ generated ˢ
+    Member = (k , o) ∈ updated ˢ
+
+    survives : k ∈ dom left ⇔ (kept × present)
+    survives = mk⇔ forward backward
+      where
+        forward : k ∈ dom left → kept × present
+        forward h with from dom∈ h
+        ... | v , p with from ∈-filter p
+        ... | keep , q = keep , to dom∈ (v , q)
+
+        backward : kept × present → k ∈ dom left
+        backward (keep , h) with from dom∈ h
+        ... | v , p = to dom∈ (v , to ∈-filter (keep , p))
+
+    split : Member → (kept × prior) ⊎ (¬ (kept × present) × fresh)
+    split h with from ∈-∪ h
+    ... | inj₁ p = inj₁ (from ∈-filter p)
+    ... | inj₂ p with from ∈-filter p
+    ... | absent , q = inj₂ ((absent ∘ from survives) , q)
+
+    sound : Member → B.entry kept prior present fresh
+    sound = split
+
+    complete : B.entry kept prior present fresh → Member
+    complete (inj₁ p) = to ∈-∪ (inj₁ (to ∈-filter p))
+    complete (inj₂ (absent , q)) = to ∈-∪ (inj₂ (to ∈-filter ((absent ∘ to survives) , q)))
+
+    exact : Member ⇔ B.entry kept prior present fresh
+    exact = mk⇔ sound complete
+
+  module _ (env : V.UTxOEnv) (st : V.UTxOState) (tx : Tx) (k : TxIn) (o : TxOut) where
+    open Tx tx
+    open TxBody body
+    u = V.UTxOState.utxo st
+    Has : V.UTxOState → Set
+    Has post = (k , o) ∈ V.UTxOState.utxo post ˢ
+
+    ordinary : Has (P2.ordinary env st tx) ⇔ B.entry (k ∉ txIns) ((k , o) ∈ u ˢ)
+      (k ∈ dom u) ((k , o) ∈ V.outs body ˢ)
+    ordinary = exact u txIns (V.outs body) k o
+
+    collateral : Has (P2.collateral env st tx) ⇔ B.entry (k ∉ collateralInputs) ((k , o) ∈ u ˢ)
+      (k ∈ dom u) ((k , o) ∈ V.collateralOuts body ˢ)
+    collateral = exact u collateralInputs (V.collateralOuts body) k o
+
+module Determinism (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  module V = U txs abs
+  module P2 = PhaseTwo txs abs
+  module Val = Accounting txs abs
+  open TransactionStructure txs
+
+  conflict : ∀ {b : Bool} → b ≡ true → b ≡ false → ⊥
+  conflict refl ()
+
+  module _ (env : V.UTxOEnv) (st : V.UTxOState) (tx : Tx)
+           {a b : V.UTxOState} where
+    utxos : env V.⊢ st ⇀⦇ tx ,UTXOS⦈ a → env V.⊢ st ⇀⦇ tx ,UTXOS⦈ b → a ≡ b
+    utxos s t with P2.sound env st tx s | P2.sound env st tx t
+    ... | inj₁ (_ , _ , _ , x) | inj₁ (_ , _ , _ , y) = trans x (sym y)
+    ... | inj₂ (_ , _ , x) | inj₂ (_ , _ , y) = trans x (sym y)
+    ... | inj₁ (_ , _ , yesFlag , _) | inj₂ (_ , noFlag , _) = ⊥-elim (conflict yesFlag noFlag)
+    ... | inj₂ (_ , noFlag , _) | inj₁ (_ , _ , yesFlag , _) = ⊥-elim (conflict yesFlag noFlag)
+
+    utxo : env V.⊢ st ⇀⦇ tx ,UTXO⦈ a → env V.⊢ st ⇀⦇ tx ,UTXO⦈ b → a ≡ b
+    utxo s t = utxos (proj₂ (Val.decompose env st tx s)) (proj₂ (Val.decompose env st tx t))
+
+module Resolution (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  open TransactionStructure txs
+  open Equivalence using (to; from)
+  module V = U txs abs
+
+  module _ (env : V.UTxOEnv) (st : V.UTxOState) (tx : Tx) where
+    open TxBody (Tx.body tx)
+    u = V.UTxOState.utxo st
+    required = txIns ∪ refInputs ∪ collateralInputs
+    Found = ∀ (k : TxIn) → k ∈ required → ∃ λ (o : TxOut) → (k , o) ∈ u ˢ
+
+    exact : (required ⊆ dom u) ⇔ Found
+    exact = mk⇔ (λ h k p → from dom∈ (h p)) (λ h {k} p → to dom∈ (h k p))
+
+    resolve : ∀ {post} → env V.⊢ st ⇀⦇ tx ,UTXO⦈ post → Found
+    resolve (V.UTXO-inductive (_ , cover , _)) = to exact cover
+
+import Data.List.Relation.Unary.Unique.Propositional.Properties as UniqueProps
+import Relation.Nullary as Nullary
+import GeneratedGuard
+
+module Generated (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  open TransactionStructure txs
+  open Equivalence using (to; from)
+  module V = U txs abs
+  module B = GeneratedGuard
+
+  distinct : ∀ {i : ℕ} {is : List ℕ} (xs : List TxOut) → L.All (i ≢_) is →
+    L.All (λ p → i ≢ proj₁ p) (ListOps.zip is xs)
+  distinct {is = []} [] _ = L.[]
+  distinct {is = _ ∷ _} [] _ = L.[]
+  distinct (_ ∷ _) L.[] = L.[]
+  distinct (_ ∷ xs) (p L.∷ ps) = p L.∷ distinct xs ps
+
+  retain : (same : ∀ (x y : ℕ × TxOut) → Dec (proj₁ x ≡ proj₁ y)) →
+    ∀ {is} (xs : List TxOut) → Unique.Unique is →
+    ListOps.deduplicate same (ListOps.zip is xs) ≡ ListOps.zip is xs
+  retain same {[]} [] _ = refl
+  retain same {_ ∷ _} [] _ = refl
+  retain same (_ ∷ _) Unique.[] = refl
+  retain same {i ∷ is} (x ∷ xs) (p Unique.∷ ps)
+    rewrite retain same xs ps =
+      cong ((i , x) ∷_) (ListProps.filter-all (Nullary.¬? ∘ same (i , x)) (distinct xs p))
+
+  opaque
+    unfolding V.ixTxOuts
+
+    indexed : ∀ (xs : List TxOut) →
+      (fromListᵐ (V.ixTxOuts xs)) ˢ ≡ fromList (V.ixTxOuts xs)
+    indexed xs = cong fromList (retain (λ x y → proj₁ x ≟ proj₁ y) xs
+      (UniqueProps.upTo⁺ (length xs)))
+
+  module _ (b : TxBody) (k : TxIn) (o : TxOut) where
+    open TxBody b
+
+    Occurs = ∃ λ (i : ℕ) → k ≡ (txId , i) × (i , o) ∈ fromList (V.ixTxOuts txOuts)
+
+    opaque
+      unfolding V.outs V.collateralOuts
+
+      ordinary : (k , o) ∈ V.outs b ˢ ⇔ Occurs
+      ordinary = mk⇔ forward backward
+        where
+          forward : (k , o) ∈ V.outs b ˢ → Occurs
+          forward h with from ∈-map h
+          ... | (i , x) , eq , p = i , cong proj₁ eq ,
+            subst (λ y → (i , y) ∈ fromList (V.ixTxOuts txOuts)) (sym (cong proj₂ eq))
+              (subst ((i , x) ∈_) (indexed txOuts) p)
+
+          backward : Occurs → (k , o) ∈ V.outs b ˢ
+          backward (i , eq , p) = to ∈-map ((i , o) , cong (_, o) eq ,
+            subst ((i , o) ∈_) (sym (indexed txOuts)) p)
+
+      optional : ∀ r → (k , o) ∈ (maybe′ (singletonᵐ (txId , length txOuts)) ∅ᵐ r) ˢ ⇔
+        (k ≡ (txId , length txOuts) × r ≡ just o)
+      optional nothing = mk⇔ (λ h → ⊥-elim (Properties.∉-∅ h)) λ where (_ , ())
+      optional (just x) = mk⇔
+        (λ h → let eq = from ∈-singleton h in cong proj₁ eq , cong just (sym (cong proj₂ eq)))
+        (λ where (eq , refl) → to ∈-singleton (cong (_, o) eq))
+
+      collateral : (k , o) ∈ V.collateralOuts b ˢ ⇔
+        (k ≡ (txId , length txOuts) × collateralReturn ≡ just o)
+      collateral = optional collateralReturn
+
+    At : ℕ → Set
+    At i = (i , o) ∈ fromList (V.ixTxOuts txOuts)
+
+    sound : (k , o) ∈ V.outs b ˢ → B.generated (txId ,_) k At
+    sound = to ordinary
+
+    complete : B.generated (txId ,_) k At → (k , o) ∈ V.outs b ˢ
+    complete = from ordinary

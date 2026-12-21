@@ -15,6 +15,10 @@ from equations import render
 from fees import render_fees
 from native import render_native
 from addresses import render_addresses
+from value import render_value
+from scripts import render_scripts
+from entry import render_entry
+from generated import render_generated
 from combined import render_combined
 from resources import render_resources
 from inputs import render_inputs
@@ -82,6 +86,14 @@ def mutation(name, before, after):
         module, generate = "CombinedGuard", render_combined
     elif name == "addresses":
         module, generate = "AddressGuard", render_addresses
+    elif name == "value":
+        module, generate = "ValueGuard", render_value
+    elif name == "scripts":
+        module, generate = "ScriptsGuard", render_scripts
+    elif name == "entry":
+        module, generate = "MapGuard", render_entry
+    elif name == "generated":
+        module, generate = "GeneratedGuard", render_generated
     elif name == "native":
         module, generate = "Native", render_native
     elif name in ("fees", "linearFee"):
@@ -102,7 +114,7 @@ def mutation(name, before, after):
         subprocess.run(["lean", "-o", f"{module}.olean", f"{module}.lean"], cwd=path, env=env, check=True)
         proof = subprocess.run(["lean", "Correspondence.lean"], cwd=path, env=env, text=True,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        reason = "unsolved goals" if stake or name in ("interval", "collateral", "settlement", "fees", "linearFee", "native", "witnesses", "minCoin", "outputSize", "preflight", "treasury", "inputs", "resources", "combined", "addresses") else "type mismatch"
+        reason = "unsolved goals" if stake or name in ("interval", "collateral", "settlement", "fees", "linearFee", "native", "witnesses", "minCoin", "outputSize", "preflight", "treasury", "inputs", "resources", "combined", "addresses", "value", "scripts", "entry", "generated") else "type mismatch"
         # A syntax/import error or a failure in a different theorem is no evidence.
         source = (path / "Correspondence.lean").read_text().splitlines()
         errors = re.findall(r"Correspondence.lean:(\d+):\d+: error", proof.stdout)
@@ -156,3 +168,7 @@ if __name__ == "__main__":
     mutation("resources", "steps ≤ maxSteps", "steps ≤ maxMemory")
     mutation("combined", "× treasury ×", "× resources ×")
     mutation("addresses", "n ≤ 64", "n < 64")
+    mutation("value", "coin mint ≡ 0", "coin mint ≡ 1")
+    mutation("scripts", "post ≡ collateral", "post ≡ ordinary")
+    mutation("entry", "kept × present", "kept × prior")
+    mutation("generated", "key i × indexed i", "key (suc i) × indexed i")

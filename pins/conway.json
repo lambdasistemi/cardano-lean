@@ -19,7 +19,8 @@
     "src/Ledger/Prelude/Base.lagda.md": "58d4d8824dc9415131994609032ed7dbd3d49aa1f3b5c4f5907377653a1fe47c",
     "src/Ledger/Prelude.lagda.md": "24d0a3ec8503021e41398fd1be1fb55def9cb65bd71ccf14aedc60fab05899e7",
     "src/Ledger/Conway/Foreign/Script/Structure.agda": "e12ace8f9d92eae6cd9daad6fdd28f1c2cf85e6e52f1190aa84fe4e00f50f292",
-    "src/Ledger/Core/Specification/Address.lagda.md": "51c13ccb815a609e7b0aeda785f6a385afa5105af281b3d647704edf70eb75c0"
+    "src/Ledger/Core/Specification/Address.lagda.md": "51c13ccb815a609e7b0aeda785f6a385afa5105af281b3d647704edf70eb75c0",
+    "src/Interface/TypeClasses/HasSubtract/Instances.lagda.md": "899ccf8e5ee544c9c7d405f19d54321f34cb45c32d77a3ccd5cf2c5bbc23e4d9"
   },
   "rules": {
     "interval": {
@@ -791,9 +792,12 @@
       "bridge": "Correspondence Conway.inputs",
       "also": [
         "CardanoInputs NodeSpec.Inputs.distinctCount_eq",
-        "CardanoInputs NodeSpec.Inputs.distinctCount_congr"
+        "CardanoInputs NodeSpec.Inputs.distinctCount_congr",
+        "CardanoResolution NodeSpec.Resolution.found_iff",
+        "CardanoResolution NodeSpec.Resolution.step_iff",
+        "CardanoResolution NodeSpec.Resolution.agrees"
       ],
-      "review": "For all UTXO inputs at least one spending input is required. Every spending, reference and collateral input must belong to the UTXO domain. Distinct collateral count may equal the limit. Labels must preserve and reflect transaction ID and index equality, and all four lists must preserve membership. The pinned finite set model supplies a unique enumeration. Other UTXO premises remain separate."
+      "review": "For all UTXO inputs at least one spending input is required. Every spending, reference and collateral input must belong to the UTXO domain. Distinct collateral count may equal the limit. Labels must preserve and reflect transaction ID and index equality, and all four lists must preserve membership. The pinned finite set model supplies a unique enumeration. Other UTXO premises remain separate. Resolution.exact and resolve characterize domain inclusion by existence of an output for each required key. Resolution.step derives the required domain fragment by querying the pre-state. Agreement on required keys suffices to recover the result with a supplied domain."
     },
     "resources": {
       "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
@@ -1006,6 +1010,304 @@
         "CardanoAddresses NodeSpec.Addresses.combined_iff"
       ],
       "review": "For all transactions check every ordinary output and any collateral return. Base addresses have no bootstrap size. Bootstrap attributes may equal 64. Every output and withdrawal account must use the environment network even if the transaction network declaration is omitted. Preserve address kind, attributes, network equality, order, return presence and domain membership. Addresses.exact keeps residual premises 7–9 and the UTXOS step."
+    },
+    "value": {
+      "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+      "line": 470,
+      "declaration": "consumed",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 383,
+          "declaration": "updateDeposits"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 399,
+          "declaration": "depositsChange"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 464,
+          "declaration": "depositRefunds"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 467,
+          "declaration": "newDeposits"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 477,
+          "declaration": "produced"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 588,
+          "declaration": "∙ consumed"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 589,
+          "declaration": "∙ coin mint"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 591,
+          "declaration": "map epochInfoSlotToUTCTime"
+        },
+        {
+          "file": "src/Interface/TypeClasses/HasSubtract/Instances.lagda.md",
+          "line": 27,
+          "declaration": "HasSubtract-ℕ-ℤ"
+        },
+        {
+          "file": "src/Interface/TypeClasses/HasSubtract/Instances.lagda.md",
+          "line": 28,
+          "declaration": "HasSubtract-ℕ-ℤ ._-_"
+        },
+        {
+          "file": "src/Prelude.lagda.md",
+          "line": 110,
+          "declaration": "posPart"
+        },
+        {
+          "file": "src/Prelude.lagda.md",
+          "line": 115,
+          "declaration": "negPart"
+        },
+        {
+          "file": "src/Prelude.lagda.md",
+          "line": 120,
+          "declaration": "∸≡posPart⊖"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 175,
+          "declaration": "txFee"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 176,
+          "declaration": "txWithdrawals"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 179,
+          "declaration": "txDonation"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 184,
+          "declaration": "mint"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/TokenAlgebra/Base.lagda.md",
+          "line": 58,
+          "declaration": "coin"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/TokenAlgebra/Base.lagda.md",
+          "line": 59,
+          "declaration": "inject"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/TokenAlgebra/Base.lagda.md",
+          "line": 74,
+          "declaration": "addValue"
+        }
+      ],
+      "agda": [
+        "Accounting.sound",
+        "Accounting.complete"
+      ],
+      "model": "CardanoValue NodeSpec.Value.check_iff",
+      "bridge": "Correspondence Conway.value",
+      "also": [
+        "CardanoValue NodeSpec.Value.all_iff",
+        "CardanoValue NodeSpec.Value.upper_mapped",
+        "CardanoValue NodeSpec.Value.failed_conversion"
+      ],
+      "review": "For every transaction compare full consumed and produced values and require zero minted coin. Use spending inputs and ordinary outputs, the same fee, mint, withdrawal total, donation and totals before and after updateDeposits. A net decrease refunds the difference and a net increase charges it. Equality contributes zero on each side. Accounting.exact uses UpperMapping.literal for outer presence only and retains UTXOS to the same post-state."
+    },
+    "scripts": {
+      "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+      "line": 510,
+      "declaration": "Scripts-Yes",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 95,
+          "declaration": "record UTxOState"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 172,
+          "declaration": "outs"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 194,
+          "declaration": "collateralOuts"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 198,
+          "declaration": "collateralFees"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 258,
+          "declaration": "data ValidCertDeposits"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 383,
+          "declaration": "updateDeposits"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 526,
+          "declaration": "Scripts-No"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 235,
+          "declaration": "isValid"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Script/Validation.lagda.md",
+          "line": 117,
+          "declaration": "collectP2ScriptsWithContext"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Script/Validation.lagda.md",
+          "line": 122,
+          "declaration": "evalP2Scripts"
+        }
+      ],
+      "agda": [
+        "PhaseTwo.sound",
+        "PhaseTwo.complete"
+      ],
+      "model": "CardanoScripts NodeSpec.Scripts.step_iff",
+      "bridge": "Correspondence Conway.scripts",
+      "also": [
+        "CardanoScripts NodeSpec.Scripts.unique",
+        "CardanoTransition NodeSpec.Transition.step_iff",
+        "CardanoTransition NodeSpec.Transition.deterministic"
+      ],
+      "review": "For every environment, pre-state, transaction and post-state, UTXOS requires evaluation equal to the declared flag. True requires ValidCertDeposits, spends ordinary inputs and adds fee and donation with updated deposits. False spends collateral and adds the collateral charge with deposits and donations unchanged. Supply the precise restricted left-biased unions, updated map, evaluation and certificate predicate. PhaseTwo.exact combines both alternatives with Accounting.Covered for UTXO. Determinism.utxos and Determinism.utxo prove propositional equality of post-states from the same environment, initial state and transaction using the common flag and constructor targets. Transition.step combines Value.all and Map.step sharing spending and collateral membership, paid fee, net charge and donation."
+    },
+    "entry": {
+      "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+      "line": 525,
+      "declaration": "Γ ⊢ ⟦ utxo , fees , deposits , donations ⟧ ⇀⦇ tx ,UTXOS⦈ ⟦ (utxo ∣ txIns ᶜ) ∪ˡ (outs txb)",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 540,
+          "declaration": "Γ ⊢ ⟦ utxo , fees , deposits , donations ⟧ ⇀⦇ tx ,UTXOS⦈ ⟦ (utxo ∣ collateralInputs ᶜ) ∪ˡ collateralOuts txb"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 172,
+          "declaration": "outs"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 194,
+          "declaration": "collateralOuts"
+        }
+      ],
+      "agda": [
+        "MapUpdate.sound",
+        "MapUpdate.complete"
+      ],
+      "model": "CardanoMap NodeSpec.Map.entry_iff",
+      "bridge": "Correspondence Conway.entry",
+      "also": [
+        "CardanoMap NodeSpec.Map.preserved",
+        "CardanoMap NodeSpec.Map.removed",
+        "CardanoMap NodeSpec.Map.absent",
+        "CardanoMap NodeSpec.Map.none_iff",
+        "CardanoMap NodeSpec.Map.step_iff",
+        "CardanoMap NodeSpec.Map.target",
+        "CardanoMap NodeSpec.Map.deterministic"
+      ],
+      "review": "For any key and output, remove spent keys before taking the left-biased union. Any surviving entry for the key blocks every generated entry for that key. MapUpdate.ordinary and collateral specialize both actual UTXOS post-states. Preserve membership, key and output identity, and supply exact outs and collateralOuts independently. For fixed pre-state, changes and declared flag all successful transitions yield the same state, even with separate evaluation and certificate evidence."
+    },
+    "generated": {
+      "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+      "line": 172,
+      "declaration": "outs",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 169,
+          "declaration": "ixTxOuts"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 173,
+          "declaration": "outs"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 175,
+          "declaration": "balance"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 194,
+          "declaration": "collateralOuts"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 235,
+          "declaration": "allOuts"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 475,
+          "declaration": "+  inject (getCoin"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 171,
+          "declaration": "collateralReturn"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 172,
+          "declaration": "txOuts"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 176,
+          "declaration": "txWithdrawals"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 281,
+          "declaration": "txOutHash"
+        }
+      ],
+      "agda": [
+        "Generated.sound",
+        "Generated.complete"
+      ],
+      "model": "CardanoAligned NodeSpec.Aligned.generated_iff",
+      "bridge": "Correspondence Conway.generated",
+      "also": [
+        "CardanoAligned NodeSpec.Aligned.returned_iff",
+        "CardanoAligned NodeSpec.Aligned.ordinary_at",
+        "CardanoAligned NodeSpec.Aligned.return_alignment",
+        "CardanoAligned NodeSpec.Aligned.withdrawal_at",
+        "CardanoAligned NodeSpec.Aligned.totals",
+        "CardanoAligned NodeSpec.Aligned.step_iff"
+      ],
+      "review": "For each ordinary output occurrence, use its zero-based index paired with the transaction ID. Generated.indexed proves deduplication retains all unique positions. Generated.collateral locates the optional return after the ordinary list. Project one coherent output record per occurrence, one withdrawal per distinct reward account, faithful key labels, sizes, raw values, addresses and coin. Require the projected value sum to agree with ledger balance. Resolution supplies input domain membership."
     }
   }
 }

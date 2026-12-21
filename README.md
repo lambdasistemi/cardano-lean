@@ -47,10 +47,14 @@ The interval can even be empty or reversed.
 | [evalTSt](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Timelock.lagda.md#L82) | `Locks.start-sound`, `start-complete` | `Conway.start` |
 | [UTXO preflight](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L584-L604) | `Preflight.sound`, `complete`, `decompose`, `assemble` | `Conway.preflight` |
 | [Current treasury premise](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L605) | `TreasuryMatch.sound`, `complete`, `decompose`, `assemble` | `Conway.treasury` |
-| [UTXO inputs](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L582-L587) | `Inputs.sound`, `complete`, `inhabited`, `enumeration`, `decompose`, `assemble` | `Conway.inputs` |
+| [UTXO inputs](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L582-L587) | `Inputs.sound`, `complete`, `inhabited`, `enumeration`, `decompose`, `assemble`, `Resolution.exact`, `resolve` | `Conway.inputs`, `NodeSpec.Resolution.agrees` |
 | [UTXO resources](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L594-L595) | `Resources.sound`, `complete`, `Projected.scalar`, `decompose`, `assemble` | `Conway.resources` |
 | [UTXO composition](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L565-L608) | `Combined.sound`, `complete`, `exact` | `Conway.combined` |
 | [UTXO addresses](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L600-L603) | `Addresses.sound`, `complete`, `decompose`, `assemble`, `exact` | `Conway.addresses` |
+| [UTXO value](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L588-L592) | `Accounting.sound`, `complete`, `decompose`, `assemble`, `exact` | `Conway.value` |
+| [UTXOS](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L507-L540) | `PhaseTwo.sound`, `complete`, `exact`, `Determinism.utxos`, `utxo` | `Conway.scripts`, `NodeSpec.Transition.step_iff`, `deterministic` |
+| [UTXOS maps](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L525-L540) | `MapUpdate.sound`, `complete`, `ordinary`, `collateral` | `Conway.entry` |
+| [Generated outputs](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L169-L196) | `Generated.sound`, `complete`, `ordinary`, `collateral` | `Conway.generated` |
 | [evalTEx](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Timelock.lagda.md#L83) | `Locks.expire-sound`, `expire-complete` | `Conway.expire` |
 | [evalTimelock](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Timelock.lagda.md#L77-L83) | `Scripts.sound`, `complete` | `Conway.native` |
 | [UTXOW-inductive](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxow.lagda.md#L232-L259) | `Witnesses.sound`, `complete`, `decompose`, `assemble` | `Conway.witnesses` |
@@ -157,6 +161,69 @@ three premises with the previous 13. Reconstruction still requires
 conservation, zero coin mint, the literal upper-slot premise and the
 UTXOS transition to the same final state.
 
+### Conservation and the complete list of UTXO premises
+
+[CardanoValue](lean/CardanoValue.lean) adds premises 7 and 8.
+For any value type with decidable equality, `NodeSpec.Value.check ops fee f`
+tests equality of the two [full values](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L464-L481)
+and separately requires zero coin in the mint. `check_iff` characterizes
+this test. The [equation](agda/ValueGuard.agda) and [renderer](checks/value.py)
+preserve left association and inject each coin amount separately.
+
+* Consumed value adds mint, net refund and withdrawals to the spending balance.
+* Produced value adds fee, net new deposits and donation to the payment balance.
+
+Use the coin totals of the pre-state deposit map and the result of
+[updateDeposits](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L383-L401)
+with that map, body and protocol parameters, including proposals and
+certificates. A decrease refunds the difference. An increase charges the
+difference. Equal totals contribute zero on both sides. Agda proves these
+natural subtractions agree with the negative and positive parts of the
+signed change. For example, spending 440 and withdrawing 10 pays for
+outputs of 340, a fee of 100, a deposit increase from 10 to 15 and a
+donation of 5. A decrease from 20 to 15 instead needs only 430 spent.
+Minting one coin while spending one less still fails. Minting two tokens
+with zero coin requires accounting for both tokens in the output balance.
+
+`NodeSpec.Value.all ops r ordinary collateralReturn withdrawals f` combines
+these checks with `Addresses.combined` using the same `r.fee`. Its
+`all_iff` theorem holds for arbitrary supplied projections. The 16 earlier
+premises and these two tests suffice because `upper_mapped` proves
+premise 9 universally. `failed_conversion` exhibits the [outer option
+distinction](#upper-slot-conversion). This check cannot establish UTC
+conversion success.
+
+To interpret this result for one ledger transaction the resolver must
+supply all the [six groups](#combined-utxo-checks) and [address
+data](#output-and-withdrawal-addresses) above, consistently with the same
+environment and pre-state. In particular,
+
+* Use membership-preserving input labels with equality reflected across
+  all three sets and the UTXO domain. Supply the actual minimum fee,
+  redeemer count, collateral key checks and declared total. Keep all
+  protocol limits, measured sizes, execution aggregates, slot bounds,
+  network labels, treasury amount and optional declarations as specified
+  above, including the componentwise and injected coin order laws.
+* `f.spent` is the full balance restricted to spending inputs. Compute
+  `r.inputs` separately by restricting to collateral inputs. Use each
+  restriction as a map, regardless of repeated input labels.
+* `f.paid` is the balance of `outs` on ordinary outputs alone. Use those
+  exact output occurrences in order, including repeats, for both
+  `r.ordinary` and the address list. Use the same optional return for
+  its measurements, its address and `r.outputs`, the balance of the
+  empty or singleton return map.
+* Take `withdrawals` from every account in the withdrawal map's domain
+  and `f.withdrawals` from the coin total of that same map. Take `f.mint`
+  and `f.donation` directly from the body and both deposit totals as above.
+  The same value representation must preserve addition, injection and
+  coin projection and preserve and reflect full ledger value equality.
+
+Lean does not validate the resolver or cross-check the lists. In Agda,
+`Accounting.exact` proves for each environment, pre-state, transaction
+and post-state that the pinned UTXO step is equivalent to the projected
+guards together with the UTXOS transition to that very post-state.
+The Boolean test alone establishes neither that transition nor UTXOW.
+
 ### Upper slot conversion
 
 The pinned [prose](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L553-L558)
@@ -169,6 +236,195 @@ An absent upper bound makes the antecedent false. Agda's
 `UpperMapping.failed`, `present` and `literal` establish this distinction
 and prove the pinned premise for every input. Successful UTC translation
 cannot be inferred. The composition retains the literal premise unchanged.
+
+## UTXOS state transition
+
+For any pre-state, projected effects and three Booleans,
+[`NodeSpec.Scripts.step`](lean/CardanoScripts.lean) returns an optional
+post-state. `step_iff` characterizes every returned state and `unique`
+shows that two results for the same arguments agree. Use the same
+transaction, environment and pre-state throughout.
+
+* `evaluated` is the [evaluation of the collected phase-two scripts](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Validation.lagda.md#L114-L123)
+  using those parameters, transaction and UTXO. `declared` is the
+  transaction's `isValid`. A mismatch returns `none`.
+* With both true, `certOK` must reflect [ValidCertDeposits](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L258-L300)
+  on the protocol parameters, pre-state deposits and ordered certificates.
+  False rejects this branch. True selects `ordinaryUTxO`, adds the paid
+  fee, replaces deposits with the full `updateDeposits` result and adds
+  the transaction donation.
+* With both false, either value of `certOK` selects `collateralUTxO`,
+  adds [collateralFees](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L194-L200)
+  as `charge` and leaves deposits and donations unchanged.
+
+Supply both exact maps. For the ordinary branch remove spending inputs
+and take the left-biased union with `outs`. For collateral remove
+collateral inputs and take the left-biased union with `collateralOuts`.
+Surviving old entries take precedence. With initial fees 7, fee 100 and
+charge 150, the two successful transitions yield 107 and 157 respectively.
+
+Agda's `PhaseTwo.sound` and `complete` relate both constructors to the
+[branch predicate](agda/ScriptsGuard.agda) with these exact post-states.
+`PhaseTwo.exact` combines it with `Accounting.Covered` for the same UTXO
+step. The [renderer](checks/scripts.py) carries both alternatives and
+post-state equalities to Lean. The state and effect projections must
+preserve the maps and scalar operations. Lean does not run the scripts,
+check the certificate sequence or compute these maps. The other UTXO
+conditions and the UTXOW witness rules remain separate checks.
+
+### Removing inputs and adding outputs
+
+[`NodeSpec.Map.update old spent generated`](lean/CardanoMap.lean) implements
+the two restricted unions above for arbitrary keys and outputs. A map
+is observed by its lookup function `K → Option O`. Use a key predicate
+returning true exactly for spent inputs. Remove those inputs first.
+For each key, keep any surviving old value. Otherwise use the generated
+lookup, including absence. No disjointness assumption is needed.
+
+For example, if old key 3 carries 30 and generated key 3 carries 99,
+leaving key 3 unspent returns 30 and blocks 99. Spending it returns 99.
+Spending it with no generated entry returns `none`. Key presence is
+independent of which output is being queried. `entry_iff` and `none_iff`
+characterize both lookup results. `preserved`, `removed` and `absent`
+give the three cases directly.
+
+`NodeSpec.Map.step pre changes evaluated declared certOK` computes both
+UTXO maps for `Scripts.step`. Use spending inputs with [ordinary outputs](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L169-L173)
+and collateral inputs with the [optional return](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L194-L196).
+Supply the exact generated maps, preserving transaction ID and index.
+Ordinary indices start at zero. The return is absent or at the index
+equal to the number of ordinary outputs. Preserve key identity, output
+identity and membership in the pre-state and both generated maps.
+Other UTXOS inputs retain their previous obligations.
+
+Agda's `MapUpdate.ordinary` and `collateral` characterize membership in
+each actual post-state. The [predicate](agda/MapGuard.agda) and
+[renderer](checks/entry.py) distinguish a matching pair from any entry
+at that key. The Lean correspondence is pointwise. It does not derive
+propositional equality of Agda maps from agreement on all lookups.
+
+## Deterministic UTXO transition
+
+[`NodeSpec.Transition.step ops pre p`](lean/CardanoTransition.lean)
+returns the optional post-state of the combined projection. It first
+requires [all UTXO guards](#conservation-and-the-complete-list-of-utxo-premises),
+even on the collateral branch. It then uses [the map transition](#removing-inputs-and-adding-outputs).
+`step_iff` characterizes each returned state by this conjunction.
+`Map.step_iff` expands its second part into the two branch equations.
+
+Use the same faithful natural labels for input keys everywhere, including
+the pre-state lookup and generated maps. The function takes the spending
+and collateral membership tests directly from `p.resolved`. It reuses the
+paid fee and the donation in `p.flows` and computes the collateral charge
+from the same full collateral balances as the guards. For example, with
+initial fees 7, fee 100 and collateral balances 500 and 350, agreement
+on true yields fees 107 and agreement on false yields 157, provided the
+corresponding premises hold. A failed conservation check rejects both.
+
+All earlier resolver obligations still apply. In particular,
+
+* `resolved.resolved` must describe the domain of `pre.utxo`. Derive the
+  restricted balances and key-lock results from that same map.
+* The generated maps must encode the exact ordered outputs, transaction
+  ID and optional return used for the payment balance, collateral return
+  balance, measurements and addresses.
+* The pre-state and updated deposit maps must give the two totals in
+  `flows`. Use the same transaction, parameters and pre-state for the
+  updated map, certificate predicate, validity flag, script evaluation,
+  redeemer map, all measurements and the environment fields.
+
+These are obligations on supplied projections. For example, changing a
+supplied balance can change the charge without changing the lookup map.
+The function does not reconstruct or validate those projections.
+
+For fixed transaction structure, abstract functions, environment, initial
+state and transaction, Agda's `Determinism.utxos` and `Determinism.utxo`
+prove equality of any two resulting states in the pinned relations.
+The common flag excludes opposite branches. In the same branch both
+states equal the same constructor target. This reasoning needs no map
+extensionality or uniqueness of proof terms. In Lean, `Map.target` and
+`Map.deterministic` fix the result from the pre-state, changes and
+declared flag whenever a transition exists. `Transition.deterministic`
+lifts uniqueness to the combined check. None of these theorems requires
+a transition to exist or proves UTXOW acceptance.
+
+### Resolving inputs from the pre-state
+
+[`NodeSpec.Resolution.step ops pre p`](lean/CardanoResolution.lean)
+uses the same arguments as `Transition.step`. It ignores the supplied
+domain list and queries `pre.utxo` for spending, reference and collateral
+keys. `found_iff` says a key is in the resulting list exactly when it is
+required and has an output. Repeated keys are allowed. The collateral
+count still uses distinct keys.
+
+`step_iff` requires an output for every required key in addition to
+the transition with domain membership already satisfied. Agda's
+`Resolution.exact` proves that this existence condition is equivalent to
+[domain inclusion](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L583),
+and `resolve` extracts it from every UTXO step. The Lean theorem
+`agrees` recovers the same optional post-state as `Transition.step` if
+the supplied list and lookup agree on the required keys alone.
+
+For example, listing reference key 2 as resolved while omitting it from
+the pre-state can satisfy the supplied-domain test. The lookup version
+rejects this input on both branches. A present output with zero coin
+counts as present. This version still requires faithful key labels,
+correct restricted balances and locks, and the other projections above.
+It needs no enumeration of the whole pre-state.
+
+### Shared output and withdrawal records
+
+[`NodeSpec.Aligned.step ops pre p b`](lean/CardanoAligned.lean) runs
+`Resolution.step` after projecting a bundle of records. In `b`, supply
+one record for each ordinary output in order, the optional return,
+one withdrawal record per distinct reward account, and a function
+`key i` labeling the transaction ID paired with index `i`. Each output
+record holds the raw output, full value, serialized byte count at that
+index, value size and address. Withdrawal records hold network and amount.
+Repeated network labels and zero amounts must be retained.
+
+`project` replaces the following fields in the supplied projection.
+The earlier values of these fields have no effect on the result.
+
+| Common source | Derived fields |
+| --- | --- |
+| Ordinary records | Ordered output measurements, addresses, payment balance and ordinary output map |
+| Optional return | Optional measurements and address, collateral return balance and return map |
+| Withdrawal records | Network list and total amount |
+
+`ordinary_at` ties the measurement, address and generated lookup to each
+occurrence. `return_alignment` uses the ordinary list length for the return.
+`withdrawal_at` and `totals` relate network and amount projections to the
+same list. `step_iff` retains actual input resolution and the combined
+transition for this projection.
+
+For example, with `key i = i + 4`, two identical ordinary payments of 340
+appear at 4 and 5 and contribute 680 together. A return of 350 appears
+only in the collateral map at 6. With no ordinary outputs the return
+takes index zero. With no return its map is empty. Withdrawals of 4 and
+6 on one network contribute 10. Changing the network of either account
+can fail the network check while leaving that total unchanged.
+
+Agda's `Generated.indexed` proves that deduplication in
+[`fromListᵐ` on indexed outputs](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L169-L176)
+retains every position because the indices are unique. `ordinary` and
+`collateral` characterize membership in the two generated maps. The
+[equation](agda/GeneratedGuard.agda) and [renderer](checks/generated.py)
+share the existential index and key equality. Interpret membership in
+the zero-based zip as lookup at that position in Lean. `generated_iff`
+requires injective key labels. `returned_iff` characterizes the optional
+singleton directly.
+
+The caller must supply faithful labels across old and new keys, coherent
+raw outputs, values, measurements and addresses, and exactly the entries
+of the withdrawal map. A network label alone does not identify an account.
+The value fold uses addition with injected zero. Its interpretation as
+ledger balance requires the ledger's commutative monoid laws, faithful
+projection of full values and the same summands as the indexed map sum.
+The Lean proofs establish the fold and the withdrawal list sum. They do
+not verify decoding, account uniqueness, or transport an arbitrary Agda
+indexed sum into Lean. The other input, deposit, fee, resource and script
+projection obligations still apply.
 
 ## Transaction preflight
 
@@ -547,7 +803,7 @@ The controls change one boundary at a time and require both kernels to reject th
 corresponding proofs after the changed equations compile.
 Use `nix develop` for Lean 4.35.0 and `bash checks/check.sh` while editing.
 
-Import `CardanoAddresses`, `CardanoUTXO`, `CardanoResources`, `CardanoInputs`, `CardanoTreasury`, `CardanoPreflight`,
+Import `CardanoAligned`, `CardanoResolution`, `CardanoTransition`, `CardanoMap`, `CardanoScripts`, `CardanoValue`, `CardanoAddresses`, `CardanoUTXO`, `CardanoResources`, `CardanoInputs`, `CardanoTreasury`, `CardanoPreflight`,
 `CardanoOutputs`, `CardanoMinCoin`, `CardanoInterval`, `CardanoTimelock`,
 `CardanoWitnesses`, `CardanoStake`, `CardanoCollateral`, `CardanoFees` or
 `Correspondence` from the `cardanoLean` Lake package. Decoding, pool and

@@ -1,3 +1,13 @@
+import CardanoAligned
+import GeneratedGuard
+import CardanoResolution
+import CardanoTransition
+import CardanoMap
+import MapGuard
+import CardanoScripts
+import ScriptsGuard
+import CardanoValue
+import ValueGuard
 import CardanoAddresses
 import AddressGuard
 import CardanoUTXO
@@ -224,5 +234,39 @@ theorem addresses (expected : Nat) (ordinary : List NodeSpec.Addresses.Address)
       addressGuard (· ∈ ordinary ++ collateralReturn.toList) (fun a => a.network = expected)
         NodeSpec.Addresses.Address.bootstrapAttrs (∀ n ∈ withdrawals, n = expected) := by
   simp only [NodeSpec.Addresses.check_iff, NodeSpec.Addresses.Conditions, addressGuard]
+
+theorem value {V : Type} [DecidableEq V] (ops : NodeSpec.Fees.Operations V) (fee : Nat)
+    (f : NodeSpec.Value.Flows V) :
+    NodeSpec.Value.check ops fee f = true ↔
+      valueGuard ops.add ops.inject ops.coin f.spent f.mint f.paid f.withdrawals fee
+        f.donation f.depositsBefore f.depositsAfter := by
+  simp only [NodeSpec.Value.check_iff, NodeSpec.Value.consumed, NodeSpec.Value.produced, valueGuard]
+
+open NodeSpec.Scripts in
+theorem scripts {U D : Type} (pre : State U D) (e : Effects U D)
+    (evaluated declared certOK : Bool) (post : State U D) :
+    step pre e evaluated declared certOK = some post ↔
+      scriptsGuard evaluated declared (certOK = true) (ordinary pre e) (NodeSpec.Scripts.collateral pre e) post := by
+  simp only [step_iff, scriptsGuard]
+
+theorem entry {K O : Type} (old : NodeSpec.Map.Lookup K O) (spent : K → Bool)
+    (generated : NodeSpec.Map.Lookup K O) (k : K) (o : O) :
+    NodeSpec.Map.update old spent generated k = some o ↔
+      entryGuard (spent k = false) (old k = some o) (old k ≠ none) (generated k = some o) := by
+  simp only [NodeSpec.Map.entry_iff, entryGuard]
+
+theorem generated {V O : Type} (key : Nat → Nat) (inj : Function.Injective key)
+    (xs : List (NodeSpec.Aligned.Output V O)) (k : Nat) (o : O) :
+    NodeSpec.Aligned.generated key xs k = some o ↔
+      generatedGuard key k (fun i => ∃ x, xs[i]? = some x ∧ x.raw = o) := by
+  have indexed : NodeSpec.Aligned.generated key xs k = some o ↔
+      ∃ i, k = key i ∧ ∃ x, xs[i]? = some x ∧ x.raw = o := by
+    rw [NodeSpec.Aligned.generated_iff key inj]
+    constructor
+    · rintro ⟨i, x, atIndex, label, raw⟩
+      exact ⟨i, label.symm, x, atIndex, raw⟩
+    · rintro ⟨i, label, x, atIndex, raw⟩
+      exact ⟨i, x, atIndex, label.symm, raw⟩
+  simp only [indexed, generatedGuard]
 
 end Conway
