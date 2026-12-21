@@ -18,3 +18,25 @@ and translator dependencies in the consuming projects.
 5. Open a PR against main with the theorem link, limits, and check results.
    Fork PRs skip self-hosted CI. Maintainers can replay reviewed changes
    on a trusted branch. Each consumer updates its own dependency pin.
+
+## Following the formal ledger
+
+1. Run `nix run .#upstream`. Review the linked diff, including changes in
+   imports and the slot instance. For each affected rule, record what happens
+   at equality and when either endpoint is absent. Hold an ambiguous change
+   with a concrete example for review.
+2. Pin the reviewed commit in `flake.nix`, run `nix flake lock`, and update
+   [the rule map](pins/conway.json) with the revision, source hashes, anchors,
+   quantified behavior and proof names. Update the source links in the README.
+   CI checks the record against the locked source. Maintainers review the
+   semantics of the diff and the shared interpretation of types.
+3. Prove each direction against the imported relation in safe Agda. Edit
+   [the equations](agda/Bounds.agda) at their source. Regenerate with
+   `python3 checks/equations.py > lean/Bounds.lean`. Keep the syntax accepted
+   by the renderer small enough to review. Prove the corresponding Lean
+   equivalence. Include each module in the inventory imports and each public
+   theorem in the map and axiom checks.
+4. Add a control in `checks/controls.py` which changes the meaning of the
+   rule and still compiles as a predicate. Run `nix run .`, `nix flake check`
+   and `nix build .#reference`. Report the review and results before asking
+   downstream maintainers to update their pins.

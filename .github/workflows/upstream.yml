@@ -1,0 +1,20 @@
+name: Conway upstream
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ledger:
+    name: Compare formal ledger sources
+    runs-on: [self-hosted, nixos, epyc]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - shell: bash
+        run: nix run --no-update-lock-file .#upstream | tee -a "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,37 @@
+{
+  "revision": "15b60af624de190ad6c27841377a31dd227d0ec6",
+  "files": {
+    "src/Ledger/Core/Specification/Epoch.lagda.md": "3f9f75bb9d4d452f2e67e69b79f295e52b790304f4090d65544efc05a737b6d4",
+    "src/Ledger/Conway/Specification/Utxo.lagda.md": "839bee5582f52cc022ece488d167ac415124ea23d59870f0b77154d61d2c0cef",
+    "src/Ledger/Conway/Specification/Script/Timelock.lagda.md": "bc165b5565156a3f186bd8fe6d1a42975e3860fd60caf46ebc36ece3f5eab8f8"
+  },
+  "rules": {
+    "interval": {
+      "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+      "line": 403,
+      "declaration": "data inInterval",
+      "agda": ["Membership.sound", "Membership.complete"],
+      "model": "CardanoInterval NodeSpec.Payment.interval_iff",
+      "bridge": "Correspondence Conway.interval",
+      "review": "For every slot, test each present endpoint. Equality passes below and fails above. Two absent bounds always pass."
+    },
+    "start": {
+      "file": "src/Ledger/Conway/Specification/Script/Timelock.lagda.md",
+      "line": 82,
+      "declaration": "evalTSt",
+      "agda": ["Locks.start-sound", "Locks.start-complete"],
+      "model": "CardanoTimelock NodeSpec.Timelock.start_iff",
+      "bridge": "Correspondence Conway.start",
+      "review": "For every start lock, the lower endpoint must exist. Equality passes. The upper endpoint and keys are immaterial."
+    },
+    "expire": {
+      "file": "src/Ledger/Conway/Specification/Script/Timelock.lagda.md",
+      "line": 83,
+      "declaration": "evalTEx",
+      "agda": ["Locks.expire-sound", "Locks.expire-complete"],
+      "model": "CardanoTimelock NodeSpec.Timelock.expire_iff",
+      "bridge": "Correspondence Conway.expire",
+      "review": "For every expiry lock, the upper endpoint must exist. Equality passes. The lower endpoint and keys are immaterial."
+    }
+  }
+}

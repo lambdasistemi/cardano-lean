@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+python3 checks/equations.py | diff -u lean/Bounds.lean -
 lake build
 lake env lean -DwarningAsError=true lean/Axioms.lean | diff -u checks/axioms.txt -
+export INVENTORY
+INVENTORY=$(mktemp)
+trap 'rm -f "$INVENTORY"' EXIT
+lake env lean -DwarningAsError=true checks/Inventory.lean > "$INVENTORY"
+check-conway
+lake env python3 -B checks/controls.py
 cat checks/axioms.txt

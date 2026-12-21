@@ -14,10 +14,46 @@ For the interval [20, 42), a start lock of 20 and an expiry lock of 42
 both pass. Slot 42 itself falls outside the interval. With both endpoints
 absent every slot is in the interval and both time locks fail.
 
+## Correspondence with the Conway specification
+
+The [rule map](pins/conway.json) pins the formal ledger to
+[15b60af624de](https://github.com/IntersectMBO/formal-ledger-specifications/tree/15b60af624de190ad6c27841377a31dd227d0ec6).
+Both proof assistants check both directions for every choice of slot and endpoints.
+The interval can even be empty or reversed.
+
+| Upstream rule | [Agda proofs](agda/Correspondence.agda) | [Lean equivalence](lean/Correspondence.lean) |
+| --- | --- | --- |
+| [inInterval](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L403-L407) | `Membership.sound`, `complete` | `Conway.interval` |
+| [evalTSt](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Timelock.lagda.md#L82) | `Locks.start-sound`, `start-complete` | `Conway.start` |
+| [evalTEx](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Timelock.lagda.md#L83) | `Locks.expire-sound`, `expire-complete` | `Conway.expire` |
+
+Agda imports the pinned relations directly. In safe mode it proves that
+each relation holds exactly when the corresponding [bounds equation](agda/Bounds.agda)
+holds. It also checks that the [natural slot instance](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Core/Specification/Epoch.lagda.md#L111-L115)
+uses the standard natural-number comparisons. Keys are arbitrary and unused in
+both time cases.
+
+A [small renderer](checks/equations.py) copies the eight right-hand sides
+verbatim into [Lean equations](lean/Bounds.lean). Lean proves the equivalences
+using the original three theorems. The remaining trust boundary is the renderer
+and the interpretation of natural numbers, optional values and propositions
+in the two languages. Neither kernel checks the other kernel's proof terms.
+
+The [daily comparison](https://github.com/lambdasistemi/cardano-lean/actions/workflows/upstream.yml)
+runs at 05:23 UTC. Reproduce it with `nix run .#upstream`. It reads Git objects
+from upstream HEAD, reports the revisions and fails on changes to the specification
+tree, library extensions or monitored build inputs. This includes possible
+indirect dependencies. It never advances the pin. A failure requests review,
+even if only explanatory text in a literate module changed.
+
 ## Check the model
 
 On x86-64 Linux, enable Nix flakes and nix-command and run `nix run .`.
-Nix builds the two Lean modules and checks [their axiom reports](checks/axioms.txt).
+The first build checks the imported Agda libraries and caches them separately.
+Subsequent builds check the Agda proofs, regenerated equations, Lean proofs,
+[axiom reports](checks/axioms.txt), theorem inventory and negative controls.
+The controls change one boundary at a time and require both kernels to reject the
+corresponding proofs after the changed equations compile.
 Use `nix develop` for Lean 4.35.0 and `bash checks/check.sh` while editing.
 
 Import `CardanoInterval` or `CardanoTimelock` from the `cardanoLean` Lake

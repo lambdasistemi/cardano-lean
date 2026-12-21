@@ -1,5 +1,5 @@
 name = "cardanoLean"
-defaultTargets = ["CardanoInterval", "CardanoTimelock"]
+defaultTargets = ["CardanoInterval", "CardanoTimelock", "Correspondence"]
 
 [[lean_lib]]
 name = "CardanoInterval"
@@ -7,4 +7,12 @@ srcDir = "lean"
 
 [[lean_lib]]
 name = "CardanoTimelock"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "Bounds"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "Correspondence"
 srcDir = "lean"

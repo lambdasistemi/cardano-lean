@@ -1,3 +1,6 @@
 'NodeSpec.Payment.interval_iff' depends on axioms: [propext]
 'NodeSpec.Timelock.start_iff' does not depend on any axioms
 'NodeSpec.Timelock.expire_iff' does not depend on any axioms
+'Conway.interval' depends on axioms: [propext]
+'Conway.start' does not depend on any axioms
+'Conway.expire' does not depend on any axioms

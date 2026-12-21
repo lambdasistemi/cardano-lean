@@ -1,0 +1,90 @@
+"""One changed rule at a time. Each replacement must elaborate before its proof fails."""
+from contextlib import redirect_stdout
+from copy import deepcopy
+from io import StringIO
+import json
+import os
+import re
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+from coverage import check
+from equations import render
+from upstream import report
+
+
+def reject(label, *args):
+    try:
+        check(*args)
+    except ValueError as exc:
+        if label not in str(exc):
+            raise
+        return
+    raise RuntimeError(f"accepted invalid {label}")
+
+
+def tracking():
+    pin = json.loads(Path("pins/conway.json").read_text())
+    root = Path(os.environ["LEDGER_SPEC"])
+    inventory = Path(os.environ["INVENTORY"]).read_text().splitlines()
+    check(pin, root, inventory)
+    reject("declarations", pin, root, inventory + ["Other unmapped"])
+    stale = deepcopy(pin)
+    stale["revision"] = "0" * 40
+    reject("revision", stale, root, inventory)
+    stale = deepcopy(pin)
+    source = pin["rules"]["interval"]["file"]
+    stale["files"][source] = "0" * 64
+    reject("changed specification", stale, root, inventory)
+    with redirect_stdout(StringIO()):
+        local = pin["files"]
+        for remote, expected in [(local, 0), (dict(local, **{source: "different"}), 1),
+                                 ({k: v for k, v in local.items() if k != source}, 1),
+                                 (dict(local, **{"src/New.agda": "new"}), 1)]:
+            if report(pin, local, "1" * 40, remote) != expected:
+                raise RuntimeError("incorrect upstream verdict")
+    print("Drift and theorem inventory controls passed")
+
+
+def mutation(name, before, after):
+    original = Path("agda/Bounds.agda").read_text()
+    if original.count(before) != 1:
+        raise ValueError(f"stale control: {name}")
+    changed = original.replace(before, after)
+    with TemporaryDirectory() as temp:
+        path = Path(temp)
+        (path / "Bounds.lean").write_text(render(changed))
+        (path / "Correspondence.lean").write_bytes(Path("lean/Correspondence.lean").read_bytes())
+        env = dict(os.environ, LEAN_PATH=temp + os.pathsep + os.environ["LEAN_PATH"])
+        subprocess.run(["lean", "-o", "Bounds.olean", "Bounds.lean"], cwd=path, env=env, check=True)
+        proof = subprocess.run(["lean", "Correspondence.lean"], cwd=path, env=env, text=True,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        reason = "unsolved goals" if name == "interval" else "type mismatch"
+        # A syntax/import error or a failure in a different theorem is no evidence.
+        source = (path / "Correspondence.lean").read_text().splitlines()
+        errors = re.findall(r"Correspondence.lean:(\d+):\d+: error", proof.stdout)
+        def theorem(line):
+            return next(row.split()[1] for row in reversed(source[:int(line)])
+                        if row.startswith("theorem "))
+        if (proof.returncode != 1 or reason not in proof.stdout.lower() or
+                not errors or any(theorem(line) != name for line in errors)):
+            raise RuntimeError(f"{name} control did not fail as expected\n{proof.stdout}")
+        (path / "agda").mkdir()
+        (path / "agda/Bounds.agda").write_text(changed)
+        (path / "agda/Correspondence.agda").write_bytes(Path("agda/Correspondence.agda").read_bytes())
+        agda = subprocess.run(["check-conway"], cwd=path, text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if (agda.returncode == 0 or f"B.{name} " not in agda.stdout or
+                not re.search(r"Correspondence.agda:.*error: \[(UnequalTerms|MismatchedProjectionsError)\]",
+                              agda.stdout)):
+            raise RuntimeError(f"unexpected Agda result for {name}\n{agda.stdout}")
+        print(f"Lean and Agda rejected changed {name} equations")
+
+
+if __name__ == "__main__":
+    tracking()
+    mutation("interval", " = s < r", " = s ≤ r")
+    mutation("start", "s ≤ l", "l ≤ s")
+    mutation("expire", "expire s _ (some r) = r ≤ s\nexpire s _ none = False",
+             "expire s (some l) _ = l ≤ s\nexpire s none _ = False")
