@@ -29,3 +29,15 @@ import Correspondence
 #print axioms NodeSpec.Fees.nonempty_iff
 #print axioms NodeSpec.Fees.linear_iff
 #print axioms Conway.linearFee
+#print axioms NodeSpec.Timelock.sig_iff
+#print axioms NodeSpec.Timelock.every_iff
+#print axioms NodeSpec.Timelock.one_iff
+#print axioms NodeSpec.Timelock.threshold_iff
+#print axioms NodeSpec.Timelock.count_iff
+#print axioms NodeSpec.Timelock.eval_iff
+#print axioms Conway.native
+#print axioms NodeSpec.Timelock.threshold_cap
+#print axioms NodeSpec.Timelock.threshold_zero
+#print axioms NodeSpec.Timelock.threshold_duplicate
+#print axioms NodeSpec.Timelock.valid_stronger
+#print axioms NodeSpec.Timelock.eval_stronger

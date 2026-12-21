@@ -11,7 +11,8 @@
     "src/Ledger/Conway/Specification/Fees.lagda.md": "cb41d98fd7476e8e098a1c081231bb52f09e69ddceee0b83e8b05b2228f0fc43",
     "src/Ledger/Conway/Specification/PParams.lagda.md": "5d725e57a1528a51a6215d08144c28af78a7c3e8306c199a40be2f422872177a",
     "src/Ledger/Conway/Specification/Abstract.lagda.md": "b28f53fd7047ee972ef5b051ea05c18d6ac471df7bc586b40d80d755eb7c6d21",
-    "src/Ledger/Conway/Specification/Script/Base.lagda.md": "182f749556bb5e1afbfb5aa0208fade39a36a3477a47a9dd97f962b0d3ef9641"
+    "src/Ledger/Conway/Specification/Script/Base.lagda.md": "182f749556bb5e1afbfb5aa0208fade39a36a3477a47a9dd97f962b0d3ef9641",
+    "src-lib-exts/stdlib/Data/List/Relation/Unary/MOf.agda": "3ccaa0940327dfafc1f8811b8925d5674e5a3673c1c86d72d71afd663a064743"
   },
   "rules": {
     "interval": {
@@ -344,6 +345,77 @@
       "model": "CardanoFees NodeSpec.Fees.linear_iff",
       "bridge": "Correspondence Conway.linearFee",
       "review": "For arbitrary natural slope, fixed term, byte size and fee, equality passes. Assume empty redeemers, abstract execution pricing zero on all units equivalent to the monoid identity, and either no reference bytes or zero reference base price. Agda derives the linear minimum and discharges conditional collateral."
+    },
+    "native": {
+      "file": "src/Ledger/Conway/Specification/Script/Timelock.lagda.md",
+      "line": 77,
+      "declaration": "data evalTimelock",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Script/Timelock.lagda.md",
+          "line": 49,
+          "declaration": "data Timelock"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Script/Timelock.lagda.md",
+          "line": 78,
+          "declaration": "evalAll"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Script/Timelock.lagda.md",
+          "line": 79,
+          "declaration": "evalAny"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Script/Timelock.lagda.md",
+          "line": 80,
+          "declaration": "evalMOf"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Script/Timelock.lagda.md",
+          "line": 81,
+          "declaration": "evalSig"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Script/Timelock.lagda.md",
+          "line": 82,
+          "declaration": "evalTSt"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Script/Timelock.lagda.md",
+          "line": 83,
+          "declaration": "evalTEx"
+        },
+        {
+          "file": "src-lib-exts/stdlib/Data/List/Relation/Unary/MOf.agda",
+          "line": 28,
+          "declaration": "data MOf"
+        },
+        {
+          "file": "src-lib-exts/stdlib/Data/List/Relation/Unary/MOf.agda",
+          "line": 29,
+          "declaration": "mOf"
+        }
+      ],
+      "agda": [
+        "Scripts.sound",
+        "Scripts.complete"
+      ],
+      "model": "CardanoTimelock NodeSpec.Timelock.eval_iff",
+      "bridge": "Correspondence Conway.native",
+      "also": [
+        "CardanoTimelock NodeSpec.Timelock.sig_iff",
+        "CardanoTimelock NodeSpec.Timelock.every_iff",
+        "CardanoTimelock NodeSpec.Timelock.one_iff",
+        "CardanoTimelock NodeSpec.Timelock.threshold_iff",
+        "CardanoTimelock NodeSpec.Timelock.count_iff",
+        "CardanoTimelock NodeSpec.Timelock.threshold_cap",
+        "CardanoTimelock NodeSpec.Timelock.threshold_zero",
+        "CardanoTimelock NodeSpec.Timelock.threshold_duplicate",
+        "CardanoTimelock NodeSpec.Timelock.valid_stronger",
+        "CardanoTimelock NodeSpec.Timelock.eval_stronger"
+      ],
+      "review": "Every finite nested script, slots and supplied key membership. All accepts empty, Any rejects empty, MOf counts passing positions including duplicates and accepts zero. Time leaves require the relevant endpoint, with equality allowed. No verification or derivation of the supplied keys. Scripts.stronger preserves any witness when key membership grows and existing lower and upper bounds move inward. Scripts.cap rejects oversized thresholds, zero-threshold always holds, and duplicate needs the repeated script to pass."
     }
   }
 }

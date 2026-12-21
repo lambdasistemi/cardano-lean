@@ -25,3 +25,15 @@
 'NodeSpec.Fees.nonempty_iff' depends on axioms: [propext, Quot.sound]
 'NodeSpec.Fees.linear_iff' depends on axioms: [propext, Quot.sound]
 'Conway.linearFee' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Timelock.sig_iff' does not depend on any axioms
+'NodeSpec.Timelock.every_iff' does not depend on any axioms
+'NodeSpec.Timelock.one_iff' does not depend on any axioms
+'NodeSpec.Timelock.threshold_iff' does not depend on any axioms
+'NodeSpec.Timelock.count_iff' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Timelock.eval_iff' depends on axioms: [propext, Quot.sound]
+'Conway.native' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Timelock.threshold_cap' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Timelock.threshold_zero' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Timelock.threshold_duplicate' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Timelock.valid_stronger' does not depend on any axioms
+'NodeSpec.Timelock.eval_stronger' depends on axioms: [propext, Quot.sound]

@@ -40,3 +40,7 @@ srcDir = "lean"
 [[lean_lib]]
 name = "FeeGuard"
 srcDir = "lean"
+
+[[lean_lib]]
+name = "Native"
+srcDir = "lean"

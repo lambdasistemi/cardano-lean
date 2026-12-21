@@ -1,3 +1,4 @@
+import Native
 import CardanoFees
 import FeeGuard
 import CardanoCollateral
@@ -116,5 +117,16 @@ theorem linearFee {V : Type} [DecidableEq V] (ops : Operations V) (r : Resolved 
     check ops r (linearMinimum slope fixed bytes) = true ↔
       linearGuard slope fixed bytes r.fee := by
   simp only [linear_iff ops r slope fixed bytes empty, linearGuard]
+
+theorem native (c : Context) (t : Script) :
+    Valid c t ↔ nativeEval c t = true := by
+  have same : eval c t = nativeEval c t := by
+    induction t using Script.rec
+        (motive_2 := fun xs => xs.map (eval c) = xs.map (nativeEval c)) with
+    | sig | start | expire => simp only [eval, nativeEval]
+    | every _ ih | one _ ih | threshold _ _ ih => simp only [eval, nativeEval, ih]
+    | nil => rfl
+    | cons _ _ ih rest => simp only [List.map_cons, ih, rest]
+  rw [← same, eval_iff]
 
 end Conway

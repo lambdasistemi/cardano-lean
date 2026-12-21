@@ -446,3 +446,144 @@ module Linear (txs : TransactionStructure) (abs : AbstractFunctions txs) where
 
       linear-complete : B.linearFee a b txsize txFee → Pair
       linear-complete paid = subst (_≤ txFee) (sym specialized) paid , λ active → ⊥-elim (active empty)
+
+import Native
+import Data.List.Relation.Unary.All as L
+import Data.List.Relation.Unary.Any as A
+import Data.List.Relation.Binary.Sublist.Propositional as S
+open import Data.List.Relation.Binary.Sublist.Propositional.Properties using ([]⊆-universal)
+open import stdlib.Data.List.Relation.Unary.MOf using (MOf; mOf)
+open import Data.Bool.Properties using (T-∧; T-∨; T-≡)
+
+module Scripts (cs : CryptoStructure) (es : EpochStructure) where
+  open CryptoStructure cs
+  open EpochStructure es
+  open T cs es
+  module B = Native cs es
+  open Equivalence using (to; from)
+
+  start-proof : ∀ {n l} → T (B.start n l) → M.Any (n ≤_) l
+  start-proof {l = just _} p = M.just (toWitness p)
+  start-proof {l = nothing} ()
+
+  expire-proof : ∀ {n r} → T (B.expire n r) → M.Any (_≤ n) r
+  expire-proof {r = just _} p = M.just (toWitness p)
+  expire-proof {r = nothing} ()
+
+  module _ (keys : ℙ KeyHash) (l r : Maybe Slot) where
+    Accept = evalTimelock keys (l , r)
+    every = B.every keys l r
+    one = B.one keys l r
+    hits = B.hits keys l r
+
+    mutual
+      sound : ∀ {t} → Accept t → T (B.native keys l r t)
+      sound (evalSig p) = fromWitness p
+      sound (evalTSt (M.just p)) = fromWitness p
+      sound (evalTEx (M.just p)) = fromWitness p
+      sound (evalAll p) = all-sound p
+      sound (evalAny p) = any-sound p
+      sound (evalMOf (mOf ys refl sub ps)) = fromWitness (count-sound sub ps)
+
+      all-sound : ∀ {xs} → L.All Accept xs → T (every xs)
+      all-sound L.[] = tt
+      all-sound (p L.∷ ps) = from T-∧ (sound p , all-sound ps)
+
+      any-sound : ∀ {xs} → A.Any Accept xs → T (one xs)
+      any-sound (A.here p) = from T-∨ (inj₁ (sound p))
+      any-sound (A.there p) = from T-∨ (inj₂ (any-sound p))
+
+      count-sound : ∀ {ys xs} → ys S.⊆ xs → L.All Accept ys → length ys Nat.≤ hits xs
+      count-sound S.[] L.[] = z≤n
+      count-sound (refl S.∷ sub) (p L.∷ ps) rewrite to T-≡ (sound p) = s≤s (count-sound sub ps)
+      count-sound (x S.∷ʳ sub) ps with B.native keys l r x
+      ... | true = N.m≤n⇒m≤1+n (count-sound sub ps)
+      ... | false = count-sound sub ps
+
+    mutual
+      complete : ∀ t → T (B.native keys l r t) → Accept t
+      complete (RequireSig _) p = evalSig (toWitness p)
+      complete (RequireTimeStart _) p = evalTSt (start-proof p)
+      complete (RequireTimeExpire _) p = evalTEx (expire-proof p)
+      complete (RequireAllOf xs) p = evalAll (all-complete xs p)
+      complete (RequireAnyOf xs) p = evalAny (any-complete xs p)
+      complete (RequireMOf m xs) p = evalMOf (count-complete m xs (toWitness p))
+
+      all-complete : ∀ xs → T (every xs) → L.All Accept xs
+      all-complete [] _ = L.[]
+      all-complete (x ∷ xs) p =
+        complete x (proj₁ (to T-∧ p)) L.∷ all-complete xs (proj₂ (to T-∧ p))
+
+      any-complete : ∀ xs → T (one xs) → A.Any Accept xs
+      any-complete [] ()
+      any-complete (x ∷ xs) p with to T-∨ p
+      ... | inj₁ ok = A.here (complete x ok)
+      ... | inj₂ ok = A.there (any-complete xs ok)
+
+      count-complete : ∀ m xs → m Nat.≤ hits xs → MOf m Accept xs
+      count-complete zero xs _ = mOf [] refl ([]⊆-universal _) L.[]
+      count-complete (suc m) [] ()
+      count-complete (suc m) (x ∷ xs) p with B.native keys l r x in eq
+      ... | true with mOf ys refl sub ps ← count-complete m xs (N.≤-pred p) =
+        mOf (x ∷ ys) refl (refl S.∷ sub) (complete x (from T-≡ eq) L.∷ ps)
+      ... | false with mOf ys len sub ps ← count-complete (suc m) xs p =
+        mOf ys len (x S.∷ʳ sub) ps
+
+  -- The same sublist of occurrences witnesses every preserved threshold.
+  Stronger : ℙ KeyHash → Maybe Slot → Maybe Slot → ℙ KeyHash → Maybe Slot → Maybe Slot → Set
+  Stronger k l r k′ l′ r′ =
+    (∀ (x : KeyHash) → x ∈ k → x ∈ k′) ×
+    (∀ a → l ≡ just a → ∃ λ b → l′ ≡ just b × a ≤ b) ×
+    (∀ a → r ≡ just a → ∃ λ b → r′ ≡ just b × b ≤ a)
+
+  raise-start : ∀ {l l′ : Maybe Slot} {n : Slot} →
+    (∀ a → l ≡ just a → ∃ λ b → l′ ≡ just b × a ≤ b) →
+    M.Any (n ≤_) l → M.Any (n ≤_) l′
+  raise-start h (M.just p) with h _ refl
+  ... | _ , refl , q = M.just (≤-trans {A = Slot} p q)
+
+  lower-expire : ∀ {r r′ : Maybe Slot} {n : Slot} →
+    (∀ a → r ≡ just a → ∃ λ b → r′ ≡ just b × b ≤ a) →
+    M.Any (_≤ n) r → M.Any (_≤ n) r′
+  lower-expire h (M.just p) with h _ refl
+  ... | _ , refl , q = M.just (≤-trans {A = Slot} q p)
+
+  module _ {k l r k′ l′ r′} (h : Stronger k l r k′ l′ r′) where
+    Before = evalTimelock k (l , r)
+    After = evalTimelock k′ (l′ , r′)
+
+    mutual
+      stronger : ∀ {t} → Before t → After t
+      stronger (evalSig p) = evalSig (proj₁ h _ p)
+      stronger (evalTSt p) = evalTSt (raise-start (proj₁ (proj₂ h)) p)
+      stronger (evalTEx p) = evalTEx (lower-expire (proj₂ (proj₂ h)) p)
+      stronger (evalAll p) = evalAll (all-stronger p)
+      stronger (evalAny p) = evalAny (any-stronger p)
+      stronger (evalMOf (mOf ys len sub ps)) = evalMOf (mOf ys len sub (all-stronger ps))
+
+      all-stronger : ∀ {xs} → L.All Before xs → L.All After xs
+      all-stronger L.[] = L.[]
+      all-stronger (p L.∷ ps) = stronger p L.∷ all-stronger ps
+
+      any-stronger : ∀ {xs} → A.Any Before xs → A.Any After xs
+      any-stronger (A.here p) = A.here (stronger p)
+      any-stronger (A.there ps) = A.there (any-stronger ps)
+
+  open import Data.List.Relation.Binary.Sublist.Propositional.Properties using (length-mono-≤)
+
+  module _ (k : ℙ KeyHash) (I : Maybe Slot × Maybe Slot) where
+    Pass = evalTimelock k I
+
+    cap : ∀ {m xs} → length xs Nat.< m → ¬ Pass (RequireMOf m xs)
+    cap over (evalMOf (mOf ys refl sub ps)) = N.<⇒≱ over (length-mono-≤ sub)
+
+    zero-threshold : ∀ xs → Pass (RequireMOf 0 xs)
+    zero-threshold xs = evalMOf (mOf [] refl ([]⊆-universal xs) L.[])
+
+    duplicate : ∀ t → Pass t ⇔ Pass (RequireMOf 2 (t ∷ t ∷ []))
+    duplicate t = mk⇔ (λ p → evalMOf (mOf _ refl S.⊆-refl (p L.∷ p L.∷ L.[]))) back
+      where
+      back : Pass (RequireMOf 2 (t ∷ t ∷ [])) → Pass t
+      back (evalMOf (mOf (_ ∷ _) _ (refl S.∷ _) (p L.∷ _))) = p
+      back (evalMOf (mOf ys len (_ S.∷ʳ sub) _)) =
+        ⊥-elim (N.<⇒≱ (s≤s (s≤s z≤n)) (subst (Nat._≤ 1) (sym len) (length-mono-≤ sub)))

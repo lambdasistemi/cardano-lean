@@ -1,7 +1,7 @@
 # Cardano ledger rules in Lean
 
-This library formalizes transaction interval membership, native-script time
-conditions, four stake account edits and the fee and collateral checks. Slots and
+This library formalizes transaction interval membership, all six native
+script constructors, four stake account edits and fee and collateral checks. Slots and
 coin amounts are natural numbers. Interval endpoints are independently optional.
 
 | Rule | True exactly when | Lean theorem |
@@ -9,6 +9,7 @@ coin amounts are natural numbers. Interval endpoints are independently optional.
 | [Slot membership](lean/CardanoInterval.lean) | The slot meets every present bound, inclusive below and exclusive above | `NodeSpec.Payment.interval_iff` |
 | [Start lock](lean/CardanoTimelock.lean) | A lower bound exists and is at least the lock | `NodeSpec.Timelock.start_iff` |
 | [Expiry lock](lean/CardanoTimelock.lean) | An upper bound exists and is at most the lock | `NodeSpec.Timelock.expire_iff` |
+| [Native script](lean/CardanoTimelock.lean) | The recursive Boolean evaluator accepts exactly the valid scripts | `NodeSpec.Timelock.eval_iff`, `sig_iff`, `every_iff`, `one_iff`, `threshold_iff`, `count_iff` |
 | [Explicit stake registration](lean/CardanoStake.lean) | The credential is absent and the offered deposit equals the price | `NodeSpec.Stake.register_iff` |
 | [Explicit stake deregistration](lean/CardanoStake.lean) | The account exists, rewards are zero and the refund equals its recorded deposit | `NodeSpec.Stake.retire_iff`, `edit_price` |
 | [Special vote](lean/CardanoStake.lean) | The account exists | `NodeSpec.Stake.delegate_iff` |
@@ -34,6 +35,7 @@ The interval can even be empty or reversed.
 | [inInterval](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L403-L407) | `Membership.sound`, `complete` | `Conway.interval` |
 | [evalTSt](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Timelock.lagda.md#L82) | `Locks.start-sound`, `start-complete` | `Conway.start` |
 | [evalTEx](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Timelock.lagda.md#L83) | `Locks.expire-sound`, `expire-complete` | `Conway.expire` |
+| [evalTimelock](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Timelock.lagda.md#L77-L83) | `Scripts.sound`, `complete` | `Conway.native` |
 | [DELEG-reg](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Certs.lagda.md#L461-L465) | `Stake.reg-sound`, `reg-complete` | `Conway.registration`, `registration_image`, `explicit_agreement` |
 | [DELEG-dereg](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Certs.lagda.md#L456-L459) and [ValidCertDeposits](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L284-L288) | `Stake.retire-sound`, `retire-complete` | `Conway.retirement` |
 | [DELEG-delegate](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Certs.lagda.md#L447-L454) | `Stake.delegate-sound`, `delegate-complete` | `Conway.delegation` |
@@ -59,6 +61,47 @@ to conjunctions, preserving the conditional.
 The remaining trust boundary includes the renderers
 and the interpretation of natural numbers, optional values and propositions
 in the two languages. Neither kernel checks the other kernel's proof terms.
+
+## Native scripts
+
+The proof covers arbitrary finite nesting. Supply key membership and the
+two optional interval endpoints. Represent key hashes in Lean by natural
+identifiers that preserve membership. The signature leaf checks membership
+only. Deriving or verifying the keys is outside this rule. Start and expiry
+each need their respective endpoint and allow equality.
+
+All requires every child and accepts the empty list. Any requires a passing
+child and rejects the empty list. [MOf](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src-lib-exts/stdlib/Data/List/Relation/Unary/MOf.agda#L28-L33)
+requires an ordered sublist of exactly `m` passing occurrences. With key 7
+present, two copies of `sig 7` meet a threshold of two. A single copy fails
+even if the supplied key list repeats 7. A threshold of zero always passes.
+
+The [Agda evaluator](agda/Native.agda) recursively counts passing positions.
+Its proofs build the upstream sublist witness and recover the count bound
+from any such witness. The [renderer](checks/native.py) checks the equations
+and maps the recursive list operations to Lean map, all, any and filtered
+length. Lean proves equality with the [public evaluator](lean/CardanoTimelock.lean)
+by structural induction. The independent `eval_iff` proof relates that
+evaluator to `Valid` and uses `count_iff` for arbitrary Boolean predicates.
+
+### Stronger contexts
+
+`Stronger c d` requires every supplied key in `c` to remain in `d`.
+Each existing lower bound must stay present and can increase. Each
+existing upper bound must stay present and can decrease. A missing
+endpoint can be supplied. Equality is allowed throughout.
+
+Agda's `Scripts.stronger` and Lean's `valid_stronger` preserve a passing
+script, including the same sublist of selected threshold occurrences.
+`eval_stronger` gives the executable result. For example, changing bounds
+from 4 and 9 to 8 and 7 preserves successful time locks even though no slot
+lies in the new interval. This property concerns script satisfaction only.
+
+`threshold_cap` rules out a threshold above the list length,
+`threshold_zero` accepts every list and `threshold_duplicate` shows that
+two out of two identical children has exactly the child's result.
+Agda proves these directly on the relation as `Scripts.cap`,
+`Scripts.zero-threshold` and `Scripts.duplicate`.
 
 ## Stake accounts
 
@@ -219,8 +262,8 @@ corresponding proofs after the changed equations compile.
 Use `nix develop` for Lean 4.35.0 and `bash checks/check.sh` while editing.
 
 Import `CardanoInterval`, `CardanoTimelock`, `CardanoStake`, `CardanoCollateral`, `CardanoFees` or
-`Correspondence` from the `cardanoLean` Lake package. Other script constructors provide
-context. Decoding, pool and credential DRep delegation, whole transaction
+`Correspondence` from the `cardanoLean` Lake package. Decoding, pool and
+credential DRep delegation, whole transaction
 acceptance and node equivalence are outside the proved scope.
 
 ## Haskell reference
