@@ -14,6 +14,7 @@ from coverage import check
 from equations import render
 from fees import render_fees
 from native import render_native
+from witnesses import render_witnesses
 from stake import render_stake
 from upstream import report
 
@@ -55,6 +56,8 @@ def mutation(name, before, after):
     stake = name in ("registration", "retirement", "delegation")
     if stake:
         module, generate = "StakeGuards", render_stake
+    elif name == "witnesses":
+        module, generate = "WitnessGuard", render_witnesses
     elif name == "native":
         module, generate = "Native", render_native
     elif name in ("fees", "linearFee"):
@@ -75,7 +78,7 @@ def mutation(name, before, after):
         subprocess.run(["lean", "-o", f"{module}.olean", f"{module}.lean"], cwd=path, env=env, check=True)
         proof = subprocess.run(["lean", "Correspondence.lean"], cwd=path, env=env, text=True,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        reason = "unsolved goals" if stake or name in ("interval", "collateral", "settlement", "fees", "linearFee", "native") else "type mismatch"
+        reason = "unsolved goals" if stake or name in ("interval", "collateral", "settlement", "fees", "linearFee", "native", "witnesses") else "type mismatch"
         # A syntax/import error or a failure in a different theorem is no evidence.
         source = (path / "Correspondence.lean").read_text().splitlines()
         errors = re.findall(r"Correspondence.lean:(\d+):\d+: error", proof.stdout)
@@ -117,3 +120,5 @@ if __name__ == "__main__":
     mutation("linearFee", "bytes + fixed", "bytes + slope")
     mutation("native", "⌊ m ≤? hits xs ⌋", "⌊ suc m ≤? hits xs ⌋")
     mutation("native", "RequireAllOf xs) = every xs", "RequireAllOf xs) = one xs")
+    mutation("witnesses", "need (key s)", "refs (key s)")
+    mutation("witnesses", "¬ refs k", "¬ need k")

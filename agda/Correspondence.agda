@@ -587,3 +587,105 @@ module Scripts (cs : CryptoStructure) (es : EpochStructure) where
       back (evalMOf (mOf (_ ∷ _) _ (refl S.∷ _) (p L.∷ _))) = p
       back (evalMOf (mOf ys len (_ S.∷ʳ sub) _)) =
         ⊥-elim (N.<⇒≱ (s≤s (s≤s z≤n)) (subst (Nat._≤ 1) (sym len) (length-mono-≤ sub)))
+
+import Ledger.Conway.Specification.Utxow as W
+import Ledger.Conway.Specification.Script.Validation as SV
+import WitnessGuard
+
+module Witnesses (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  open TransactionStructure txs
+  open SV txs abs using (credsNeeded)
+  open Equivalence using (to; from)
+  module V = U txs abs
+  module Rule = W txs abs
+  module B = WitnessGuard
+
+  withoutScripts : ∀ {A B C D E : Set} →
+    (A × B × C × D × E → A × B × C × D × E) → Set
+  withoutScripts {A} {C = C} {E = E} _ = A × C × E
+
+  module _ (env : V.UTxOEnv) (st : V.UTxOState) (tx : Tx) where
+    open Tx tx
+    open TxBody body
+    open TxWitnesses wits
+    u = V.UTxOState.utxo st
+    need = mapPartial (isScriptObj ∘ proj₂) (credsNeeded u body)
+    refs = mapˢ hash (refScripts tx u)
+    supplied = mapˢ hash scripts
+    native = mapPartial toP1Script (txscripts tx u)
+    valid = validP1Script (mapˢ hash (dom vkSigs)) txVldt
+    Pair = All (λ s → hash s ∈ need → valid s) native × (need - refs ≡ᵉ supplied)
+
+    cover : need - refs ≡ᵉ supplied → ∀ k → k ∈ supplied ⇔ (k ∈ need × k ∉ refs)
+    cover (f , g) k = mk⇔ (λ h → swap (from ∈-filter (g h))) (λ h → f (to ∈-filter (swap h)))
+      where open import Data.Product using (swap)
+
+    sound : Pair → B.witnesses (_∈ need) (_∈ refs) (_∈ supplied) (_∈ native) hash valid
+    sound (ok , eq) = (λ s → ok {s}) , cover eq
+
+    complete : B.witnesses (_∈ need) (_∈ refs) (_∈ supplied) (_∈ native) hash valid → Pair
+    complete (ok , eq) = (λ {s} → ok s) ,
+      (λ h → from (eq _) (swap (from ∈-filter h))) , (λ h → to ∈-filter (swap (to (eq _) h)))
+      where open import Data.Product using (swap)
+
+    Guard = B.witnesses (_∈ need) (_∈ refs) (_∈ supplied) (_∈ native) hash valid
+    H = proj₁ (Rule.UTXOW-inductive-premises {tx = tx} {s = st} {Γ = env})
+    Rest = withoutScripts (λ (h : H) → h)
+
+    decompose : ∀ {after} → env Rule.⊢ st ⇀⦇ tx ,UTXOW⦈ after →
+      Guard × Rest × env V.⊢ st ⇀⦇ tx ,UTXO⦈ after
+    decompose (Rule.UTXOW-inductive (a , b , c , d , e , f , g , h , i , j , k , l , step)) =
+      sound (b , d) , (a , c , e , f , g , h , i , j , k , l) , step
+
+    assemble : ∀ {after} → Guard × Rest × env V.⊢ st ⇀⦇ tx ,UTXO⦈ after →
+      env Rule.⊢ st ⇀⦇ tx ,UTXOW⦈ after
+    assemble (guard , (a , c , e , f , g , h , i , j , k , l) , step) with complete guard
+    ... | b , d = Rule.UTXOW-inductive (a , b , c , d , e , f , g , h , i , j , k , l , step)
+
+    -- The abstract hashRespectsUnion field gives a hash function but no
+    -- equation for inj₁. Require agreement only on actual native witnesses.
+    module NativeOnly
+      (empty : ∀ {s : Script} → s ∈ refScripts tx u → ⊥)
+      (only : ∀ {x : Script} → x ∈ scripts → ∃ λ (s : P1Script) → x ≡ inj₁ s)
+      (coherent : ∀ (s : P1Script) → inj₁ s ∈ scripts → hash (inj₁ {B = P2Script} s) ≡ hash s) where
+
+      missing : ∀ {k : ScriptHash} → k ∈ refs → ⊥
+      missing h with from ∈-map h
+      ... | _ , _ , p = empty p
+
+      member : ∀ {s : P1Script} → s ∈ native → inj₁ s ∈ scripts
+      member h with from (∈-mapPartial {f = toP1Script}) h
+      ... | inj₁ s , p , refl with from ∈-∪ p
+      ...   | inj₁ q = q
+      ...   | inj₂ q = ⊥-elim (empty q)
+
+      represented : ∀ {k : ScriptHash} → k ∈ supplied ⇔ (∃ λ (s : P1Script) → s ∈ native × k ≡ hash s)
+      represented = mk⇔ forward backward
+        where
+        forward : ∀ {k : ScriptHash} → k ∈ supplied → ∃ λ (s : P1Script) → s ∈ native × k ≡ hash s
+        forward h with from ∈-map h
+        ... | x , refl , p with only p
+        ...   | s , refl = s , to (∈-mapPartial {f = toP1Script})
+          (inj₁ s , to ∈-∪ (inj₁ p) , refl) , coherent s p
+
+        backward : ∀ {k : ScriptHash} → (∃ λ (s : P1Script) → s ∈ native × k ≡ hash s) → k ∈ supplied
+        backward (s , p , refl) = to ∈-map (inj₁ s , sym (coherent s (member p)) , member p)
+
+      Policies = (∀ (k : ScriptHash) → k ∈ need → ∃ λ (s : P1Script) → s ∈ native × k ≡ hash s) ×
+                 (∀ (s : P1Script) → s ∈ native → hash s ∈ need × valid s)
+
+      specialize : Guard ⇔ Policies
+      specialize = mk⇔ forward backward
+        where
+        forward : Guard → Policies
+        forward (ok , eq) = (λ k h → to represented (from (eq k) (h , missing))) ,
+          λ s p → let h = proj₁ (to (eq _) (from represented (s , p , refl)))
+                  in h , ok s p h
+
+        backward : Policies → Guard
+        backward (all , ok) = (λ s p _ → proj₂ (ok s p)) , λ k →
+          mk⇔ (λ h → needed h , missing) (λ h → from represented (all k (proj₁ h)))
+          where
+          needed : ∀ {k : ScriptHash} → k ∈ supplied → k ∈ need
+          needed {k} h with to (represented {k}) h
+          ... | s , p , refl = proj₁ (ok s p)

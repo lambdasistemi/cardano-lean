@@ -37,3 +37,7 @@
 'NodeSpec.Timelock.threshold_duplicate' depends on axioms: [propext, Quot.sound]
 'NodeSpec.Timelock.valid_stronger' does not depend on any axioms
 'NodeSpec.Timelock.eval_stronger' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Timelock.checkScripts_iff' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Timelock.authorize_iff' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Timelock.authorize_specialization' depends on axioms: [propext, Quot.sound]
+'Conway.witnesses' depends on axioms: [propext, Quot.sound]

@@ -18,6 +18,7 @@ let
     {-# OPTIONS --safe #-}
     module Imports where
     import Ledger.Conway.Specification.Utxo
+    import Ledger.Conway.Specification.Utxow
     import Ledger.Conway.Specification.Script.Timelock
     AGDA
     agda --safe --library-file="$out/libraries" -l formal-ledger -i . Imports.agda +RTS -A64m -RTS

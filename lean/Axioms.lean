@@ -41,3 +41,7 @@ import Correspondence
 #print axioms NodeSpec.Timelock.threshold_duplicate
 #print axioms NodeSpec.Timelock.valid_stronger
 #print axioms NodeSpec.Timelock.eval_stronger
+#print axioms NodeSpec.Timelock.checkScripts_iff
+#print axioms NodeSpec.Timelock.authorize_iff
+#print axioms NodeSpec.Timelock.authorize_specialization
+#print axioms Conway.witnesses

@@ -39,7 +39,9 @@ and translator dependencies in the consuming projects.
    [fee guard](agda/FeeGuard.agda), use `python3 checks/fees.py >
    lean/FeeGuard.lean`. For [native scripts](agda/Native.agda), use
    `python3 checks/native.py > lean/Native.lean`. Preserve list order and
-   repeated occurrences. Review the projection of both state and certificate
+   repeated occurrences. For the [witness checks](agda/WitnessGuard.agda),
+   use `python3 checks/witnesses.py > lean/WitnessGuard.lean`. Subtract
+   references only for coverage. Review the projection of both state and certificate
    inputs, especially missing amounts. Keep the syntax accepted
    by the renderer small enough to review. Prove the corresponding Lean
    equivalence. Include each module in the inventory imports and each public

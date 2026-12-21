@@ -1,3 +1,5 @@
+import CardanoWitnesses
+import WitnessGuard
 import Native
 import CardanoFees
 import FeeGuard
@@ -128,5 +130,11 @@ theorem native (c : Context) (t : Script) :
     | nil => rfl
     | cons _ _ ih rest => simp only [List.map_cons, ih, rest]
   rw [← same, eval_iff]
+
+theorem witnesses (c : Context) (need refs supplied : List Nat) (scripts : Witnesses) :
+    checkScripts c need refs supplied scripts = true ↔
+      witnessGuard (· ∈ need) (· ∈ refs) (· ∈ supplied) (· ∈ scripts) Prod.fst
+        (fun w => Valid c w.2) := by
+  simp only [checkScripts_iff, NativeValid, Coverage, witnessGuard]
 
 end Conway

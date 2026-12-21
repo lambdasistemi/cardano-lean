@@ -1,7 +1,7 @@
 # Cardano ledger rules in Lean
 
 This library formalizes transaction interval membership, all six native
-script constructors, four stake account edits and fee and collateral checks. Slots and
+script constructors, script witnesses, four stake account edits and fee and collateral checks. Slots and
 coin amounts are natural numbers. Interval endpoints are independently optional.
 
 | Rule | True exactly when | Lean theorem |
@@ -10,6 +10,7 @@ coin amounts are natural numbers. Interval endpoints are independently optional.
 | [Start lock](lean/CardanoTimelock.lean) | A lower bound exists and is at least the lock | `NodeSpec.Timelock.start_iff` |
 | [Expiry lock](lean/CardanoTimelock.lean) | An upper bound exists and is at most the lock | `NodeSpec.Timelock.expire_iff` |
 | [Native script](lean/CardanoTimelock.lean) | The recursive Boolean evaluator accepts exactly the valid scripts | `NodeSpec.Timelock.eval_iff`, `sig_iff`, `every_iff`, `one_iff`, `threshold_iff`, `count_iff` |
+| [Script witnesses](lean/CardanoWitnesses.lean) | Every needed native script present passes and witness hashes equal needed hashes minus references | `NodeSpec.Timelock.checkScripts_iff`, `authorize_iff`, `authorize_specialization` |
 | [Explicit stake registration](lean/CardanoStake.lean) | The credential is absent and the offered deposit equals the price | `NodeSpec.Stake.register_iff` |
 | [Explicit stake deregistration](lean/CardanoStake.lean) | The account exists, rewards are zero and the refund equals its recorded deposit | `NodeSpec.Stake.retire_iff`, `edit_price` |
 | [Special vote](lean/CardanoStake.lean) | The account exists | `NodeSpec.Stake.delegate_iff` |
@@ -36,6 +37,7 @@ The interval can even be empty or reversed.
 | [evalTSt](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Timelock.lagda.md#L82) | `Locks.start-sound`, `start-complete` | `Conway.start` |
 | [evalTEx](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Timelock.lagda.md#L83) | `Locks.expire-sound`, `expire-complete` | `Conway.expire` |
 | [evalTimelock](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Timelock.lagda.md#L77-L83) | `Scripts.sound`, `complete` | `Conway.native` |
+| [UTXOW-inductive](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxow.lagda.md#L232-L259) | `Witnesses.sound`, `complete`, `decompose`, `assemble` | `Conway.witnesses` |
 | [DELEG-reg](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Certs.lagda.md#L461-L465) | `Stake.reg-sound`, `reg-complete` | `Conway.registration`, `registration_image`, `explicit_agreement` |
 | [DELEG-dereg](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Certs.lagda.md#L456-L459) and [ValidCertDeposits](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L284-L288) | `Stake.retire-sound`, `retire-complete` | `Conway.retirement` |
 | [DELEG-delegate](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Certs.lagda.md#L447-L454) | `Stake.delegate-sound`, `delegate-complete` | `Conway.delegation` |
@@ -102,6 +104,44 @@ lies in the new interval. This property concerns script satisfaction only.
 two out of two identical children has exactly the child's result.
 Agda proves these directly on the relation as `Scripts.cap`,
 `Scripts.zero-threshold` and `Scripts.duplicate`.
+
+## Script witnesses
+
+For any UTXOW environment, state and transaction, `Witnesses.decompose`
+extracts two premises of the constructor. `assemble` needs the remaining
+premises and the UTXO step to the same final state. The [equations](agda/WitnessGuard.agda)
+and [renderer](checks/witnesses.py) keep the two tests independent.
+
+* `NativeValid` checks each phase-one script in the [union of witnesses
+  and references](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Transaction.lagda.md#L296-L303) whose native hash is
+  needed. References can come from ordinary inputs or reference inputs.
+* `Coverage` requires exactly the needed hashes minus the reference hashes
+  as witness hashes. All three hash sets include both phases. Project
+  needed hashes from the script credentials of [credsNeeded](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Validation.lagda.md#L71-L79).
+
+For example, if hash 1 is needed and the only script is a failing native
+reference with hash 1, coverage passes and validity fails. With no scripts
+at all, validity passes and coverage fails. A passing reference suffices
+for both checks, but adding a witness with the same hash breaks coverage.
+An unneeded failing reference alone is harmless when nothing is needed.
+
+`checkScripts c need refs supplied scripts` assumes lists preserve these
+memberships, including every native script paired with its own native hash.
+Natural labels must preserve and reflect hash equality. Duplicate labels
+do not select a single script. Supply the hashes of verification keys in
+the witness map and both optional transaction bounds unchanged in `c`.
+Interpret [validP1Script](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Base.lagda.md#L30-L35) as timelock
+satisfaction under this projection. The ledger parameter is abstract.
+The check neither derives these inputs nor verifies signatures or phase two.
+
+With no reference scripts and only native witnesses, assume the
+[tagged script hash](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Base.lagda.md#L73-L90) agrees with the
+native hash on these witnesses. Agda's `Witnesses.NativeOnly.specialize`
+proves the resulting pair of requirements. Every needed hash occurs, and
+every witness is needed and valid. Lean's `authorize_specialization`
+instantiates `checkScripts` with no references, the first components of
+the witness list as supplied hashes and the entire list as native scripts.
+`authorize_iff` characterizes this case by `Policies`.
 
 ## Stake accounts
 
@@ -261,7 +301,7 @@ The controls change one boundary at a time and require both kernels to reject th
 corresponding proofs after the changed equations compile.
 Use `nix develop` for Lean 4.35.0 and `bash checks/check.sh` while editing.
 
-Import `CardanoInterval`, `CardanoTimelock`, `CardanoStake`, `CardanoCollateral`, `CardanoFees` or
+Import `CardanoInterval`, `CardanoTimelock`, `CardanoWitnesses`, `CardanoStake`, `CardanoCollateral`, `CardanoFees` or
 `Correspondence` from the `cardanoLean` Lake package. Decoding, pool and
 credential DRep delegation, whole transaction
 acceptance and node equivalence are outside the proved scope.

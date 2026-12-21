@@ -12,7 +12,10 @@
     "src/Ledger/Conway/Specification/PParams.lagda.md": "5d725e57a1528a51a6215d08144c28af78a7c3e8306c199a40be2f422872177a",
     "src/Ledger/Conway/Specification/Abstract.lagda.md": "b28f53fd7047ee972ef5b051ea05c18d6ac471df7bc586b40d80d755eb7c6d21",
     "src/Ledger/Conway/Specification/Script/Base.lagda.md": "182f749556bb5e1afbfb5aa0208fade39a36a3477a47a9dd97f962b0d3ef9641",
-    "src-lib-exts/stdlib/Data/List/Relation/Unary/MOf.agda": "3ccaa0940327dfafc1f8811b8925d5674e5a3673c1c86d72d71afd663a064743"
+    "src-lib-exts/stdlib/Data/List/Relation/Unary/MOf.agda": "3ccaa0940327dfafc1f8811b8925d5674e5a3673c1c86d72d71afd663a064743",
+    "src/Ledger/Conway/Specification/Utxow.lagda.md": "02d5acd194157b59ec329dbd3451c8157f1159c80824e6d9e02b681708e9559b",
+    "src/Ledger/Conway/Specification/Script/Validation.lagda.md": "4e1630027a88d0cb35ed1eb251f90e93ae77d81bbbe109c26cc0f4201a887801",
+    "src/Ledger/Prelude/Instances.lagda.md": "f8b3af300d41494019b49172d1d1b503d98d7af1bc0e9babd71ffe7204c3fa3d"
   },
   "rules": {
     "interval": {
@@ -416,6 +419,94 @@
         "CardanoTimelock NodeSpec.Timelock.eval_stronger"
       ],
       "review": "Every finite nested script, slots and supplied key membership. All accepts empty, Any rejects empty, MOf counts passing positions including duplicates and accepts zero. Time leaves require the relevant endpoint, with equality allowed. No verification or derivation of the supplied keys. Scripts.stronger preserves any witness when key membership grows and existing lower and upper bounds move inward. Scripts.cap rejects oversized thresholds, zero-threshold always holds, and duplicate needs the repeated script to pass."
+    },
+    "witnesses": {
+      "file": "src/Ledger/Conway/Specification/Utxow.lagda.md",
+      "line": 232,
+      "declaration": "UTXOW-inductive",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxow.lagda.md",
+          "line": 235,
+          "declaration": "witsKeyHashes"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxow.lagda.md",
+          "line": 236,
+          "declaration": "witsScriptHashes"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxow.lagda.md",
+          "line": 237,
+          "declaration": "refScriptHashes"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxow.lagda.md",
+          "line": 238,
+          "declaration": "neededScriptHashes"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxow.lagda.md",
+          "line": 248,
+          "declaration": "nativeScripts"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxow.lagda.md",
+          "line": 257,
+          "declaration": "∙  ∀[ s ∈ nativeScripts ]"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxow.lagda.md",
+          "line": 259,
+          "declaration": "∙  neededScriptHashes - refScriptHashes"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 296,
+          "declaration": "refScripts"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 301,
+          "declaration": "txscripts"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Script/Validation.lagda.md",
+          "line": 71,
+          "declaration": "credsNeeded"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Script/Base.lagda.md",
+          "line": 32,
+          "declaration": "validP1Script"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Script/Base.lagda.md",
+          "line": 73,
+          "declaration": "field hashRespectsUnion"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Script/Base.lagda.md",
+          "line": 103,
+          "declaration": "toP1Script"
+        },
+        {
+          "file": "src/Ledger/Prelude/Instances.lagda.md",
+          "line": 33,
+          "declaration": "HasSubtract-ℙ"
+        }
+      ],
+      "agda": [
+        "Witnesses.sound",
+        "Witnesses.complete"
+      ],
+      "model": "CardanoWitnesses NodeSpec.Timelock.authorize_iff",
+      "bridge": "Correspondence Conway.witnesses",
+      "also": [
+        "CardanoWitnesses NodeSpec.Timelock.checkScripts_iff",
+        "CardanoWitnesses NodeSpec.Timelock.authorize_specialization"
+      ],
+      "review": "For every UTXOW input, validate each needed native script in the witness and reference union. Witness hashes of both phases must equal needed hashes minus reference hashes. Use faithful membership and hash labels, preserve key membership and endpoints and interpret validP1Script as timelock satisfaction. With no references, only native witnesses and coherent tagged hashes, authorize additionally requires every supplied script to be needed. The remaining UTXOW premises and UTXO step stay separate."
     }
   }
 }
