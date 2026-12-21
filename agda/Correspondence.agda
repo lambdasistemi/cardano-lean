@@ -933,3 +933,313 @@ module TreasuryMatch (txs : TransactionStructure) (abs : AbstractFunctions txs) 
       env V.⊢ st ⇀⦇ tx ,UTXO⦈ after
     assemble (guard , (a , b , c , d , e , f , g , h , i , j , k , l , m , n , o , p , q , r) , step) =
       V.UTXO-inductive (a , b , c , d , e , f , g , h , i , j , k , l , m , n , o , p , q , r , complete guard , step)
+
+import InputsGuard
+import Axiom.Set as SetTheory
+import Data.List.Relation.Unary.Unique.Propositional as Unique
+
+module Inputs (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  open TransactionStructure txs
+  open Equivalence using (to; from)
+  module V = U txs abs
+  module B = InputsGuard
+
+  -- Nonempty in UTXO is intensional inequality with ∅. Use the actual
+  -- list model to recover a member, not an extensionality postulate.
+  opaque
+    unfolding List-Modelᵈ List-Model
+    inhabited : ∀ (xs : ℙ TxIn) → xs ≢ ∅ ⇔ (∃ λ (k : TxIn) → k ∈ xs)
+    inhabited [] = mk⇔ (λ h → ⊥-elim (h refl)) λ where (_ , ())
+    inhabited (x ∷ xs) = mk⇔ (λ _ → x , A.here refl) (λ _ ())
+
+  -- The cardinality witness enumerates the set exactly once.
+  opaque
+    unfolding lengthˢ
+    enumeration : ∀ (xs : ℙ TxIn) → ∃ λ (ys : List TxIn) →
+      Unique.Unique ys × (∀ k → k ∈ xs ⇔ A.Any (k ≡_) ys) × lengthˢ xs ≡ length ys
+    enumeration xs = let e = SetTheory.Theoryᶠ.DecEq⇒strongly-finite List-Modelᶠ xs
+                     in proj₁ e , proj₁ (proj₂ e) , (λ k → proj₂ (proj₂ e)) , refl
+
+  module _ (spend refs cols domain : ℙ TxIn) (limit : ℕ) where
+    Nonempty = ∃ λ (k : TxIn) → k ∈ spend
+    S = spend ⊆ domain
+    Refs = refs ⊆ domain
+    Cols = cols ⊆ domain
+    count = lengthˢ cols
+    Triple = spend ≢ ∅ × spend ∪ refs ∪ cols ⊆ domain × count Nat.≤ limit
+
+    split : spend ∪ refs ∪ cols ⊆ domain → S × Refs × Cols
+    split h = (λ p → h (to ∈-∪ (inj₁ p))) ,
+              (λ p → h (to ∈-∪ (inj₂ (to ∈-∪ (inj₁ p))))) ,
+              (λ p → h (to ∈-∪ (inj₂ (to ∈-∪ (inj₂ p)))))
+
+    merge-domain : S → Refs → Cols → spend ∪ refs ∪ cols ⊆ domain
+    merge-domain s r c h with from ∈-∪ h
+    ... | inj₁ p = s p
+    ... | inj₂ p with from ∈-∪ p
+    ...   | inj₁ q = r q
+    ...   | inj₂ q = c q
+
+    sound : Triple → B.inputs Nonempty S Refs Cols count limit
+    sound (h , cover , cap) = to (inhabited spend) h , proj₁ (split cover) , proj₁ (proj₂ (split cover)) , proj₂ (proj₂ (split cover)) , cap
+
+    complete : B.inputs Nonempty S Refs Cols count limit → Triple
+    complete (h , s , r , c , cap) = from (inhabited spend) h , merge-domain s r c , cap
+
+  withoutInputs : ∀ {A B C D E F G : Set} →
+    (A × B × C × D × E × F × G → A × B × C × D × E × F × G) → Set
+  withoutInputs {C = C} {D} {E} {G = G} _ = C × D × E × G
+
+  module _ (env : V.UTxOEnv) (st : V.UTxOState) (tx : Tx) where
+    open TxBody (Tx.body tx)
+    domain = dom (V.UTxOState.utxo st)
+    limit = PParams.maxCollateralInputs (V.UTxOEnv.pparams env)
+    Guard = B.inputs (∃ λ (k : TxIn) → k ∈ txIns) (txIns ⊆ domain) (refInputs ⊆ domain)
+      (collateralInputs ⊆ domain) (lengthˢ collateralInputs) limit
+    H = proj₁ (V.UTXO-premises {Γ = env} {s = st} {tx = tx})
+    Rest = withoutInputs (λ (h : H) → h)
+
+    decompose : ∀ {after} → env V.⊢ st ⇀⦇ tx ,UTXO⦈ after →
+      Guard × Rest × env V.⊢ st ⇀⦇ tx ,UTXOS⦈ after
+    decompose (V.UTXO-inductive (a , b , c , d , e , f , g , h , i , j , k , l , m , n , o , p , q , r , t , step)) =
+      sound txIns refInputs collateralInputs domain limit (a , b , f) ,
+      (c , d , e , g , h , i , j , k , l , m , n , o , p , q , r , t) , step
+
+    assemble : ∀ {after} → Guard × Rest × env V.⊢ st ⇀⦇ tx ,UTXOS⦈ after →
+      env V.⊢ st ⇀⦇ tx ,UTXO⦈ after
+    assemble (guard , (c , d , e , g , h , i , j , k , l , m , n , o , p , q , r , t) , step)
+      with complete txIns refInputs collateralInputs domain limit guard
+    ... | a , b , f = V.UTXO-inductive
+      (a , b , c , d , e , f , g , h , i , j , k , l , m , n , o , p , q , r , t , step)
+
+import ResourceGuard
+
+module Resources (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  open TransactionStructure txs
+  open AbstractFunctions abs
+  open Equivalence using (to; from)
+  module V = U txs abs
+  module B = ResourceGuard
+
+  -- This law is explicit because PlutusStructure only requires a decidable relation.
+  module Projection {E : Set} (le : E → E → Set) (measure : E → ℕ × ℕ)
+    (order : ∀ x y → le x y ⇔
+      (proj₁ (measure x) Nat.≤ proj₁ (measure y) × proj₂ (measure x) Nat.≤ proj₂ (measure y)))
+    (bytes cap : ℕ) (used limit : E) where
+    m = proj₁ (measure used)
+    s = proj₂ (measure used)
+    maxM = proj₁ (measure limit)
+    maxS = proj₂ (measure limit)
+    Pair = bytes Nat.≤ cap × le used limit
+
+    sound : Pair → B.resources bytes cap m s maxM maxS
+    sound (r , u) = r , to (order used limit) u
+
+    complete : B.resources bytes cap m s maxM maxS → Pair
+    complete (r , u) = r , from (order used limit) u
+
+  open Projection public using (sound; complete)
+
+  -- Componentwise order as in the pinned Conway foreign instance.
+  pointwise : ℕ × ℕ → ℕ × ℕ → Set
+  pointwise (m , s) (m′ , s′) = m Nat.≤ m′ × s Nat.≤ s′
+  module Concrete = Projection pointwise id (λ _ _ → mk⇔ id id)
+
+  relax : ∀ {b m s r u v r′ u′ v′} → B.resources b r m s u v →
+    r Nat.≤ r′ → u Nat.≤ u′ → v Nat.≤ v′ → B.resources b r′ m s u′ v′
+  relax (x , y , z) p q t = N.≤-trans x p , N.≤-trans y q , N.≤-trans z t
+
+  at-limit : ∀ b m s → B.resources b b m s m s
+  at-limit b m s = N.≤-refl , N.≤-refl , N.≤-refl
+
+  withoutPair : ∀ {A B C D E F G H I J K L M : Set} →
+    (A × B × C × D × E × F × G × H × I × J × K × L × M →
+     A × B × C × D × E × F × G × H × I × J × K × L × M) → Set
+  withoutPair {A} {B} {C} {D} {E} {F} {G} {H} {I} {J} {M = M} _ =
+    A × B × C × D × E × F × G × H × I × J × M
+
+  module _ (env : V.UTxOEnv) (st : V.UTxOState) (tx : Tx) where
+    pp = V.UTxOEnv.pparams env
+    u = V.UTxOState.utxo st
+    bytes = V.refScriptsSize u tx
+    cap = PParams.maxRefScriptSizePerTx pp
+    used = V.totExUnits tx
+    limit = PParams.maxTxExUnits pp
+    Guard = bytes Nat.≤ cap × used ≤ᵉᵘ limit
+    H = proj₁ (V.UTXO-premises {Γ = env} {s = st} {tx = tx})
+    Rest = withoutPair (λ (h : H) → h)
+
+    opaque
+      unfolding V.refScriptsSize
+      measured : bytes ≡ sum (ListOps.map scriptSize (setToList (refScripts tx u)))
+      measured = refl
+
+    decompose : ∀ {after} → env V.⊢ st ⇀⦇ tx ,UTXO⦈ after →
+      Guard × Rest × env V.⊢ st ⇀⦇ tx ,UTXOS⦈ after
+    decompose (V.UTXO-inductive (a , b , c , d , e , f , g , h , i , j , k , l , m , n , o , p , q , r , t , step)) =
+      (k , l) , (a , b , c , d , e , f , g , h , i , j , m , n , o , p , q , r , t) , step
+
+    assemble : ∀ {after} → Guard × Rest × env V.⊢ st ⇀⦇ tx ,UTXOS⦈ after →
+      env V.⊢ st ⇀⦇ tx ,UTXO⦈ after
+    assemble ((k , l) , (a , b , c , d , e , f , g , h , i , j , m , n , o , p , q , r , t) , step) =
+      V.UTXO-inductive (a , b , c , d , e , f , g , h , i , j , k , l , m , n , o , p , q , r , t , step)
+
+    module Projected (measure : ExUnits → ℕ × ℕ)
+      (order : ∀ x y → x ≤ᵉᵘ y ⇔
+        (proj₁ (measure x) Nat.≤ proj₁ (measure y) × proj₂ (measure x) Nat.≤ proj₂ (measure y))) where
+      module P = Projection _≤ᵉᵘ_ measure order bytes cap used limit
+      scalar : Guard ⇔ B.resources bytes cap P.m P.s P.maxM P.maxS
+      scalar = mk⇔ P.sound P.complete
+
+import CombinedGuard
+import Data.Sum.Relation.Unary.All as SumAll
+
+module Combined (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  open TransactionStructure txs
+  open AbstractFunctions abs
+  module V = U txs abs
+  module I = Inputs txs abs
+  module F = Fees txs abs
+  module P = Preflight txs abs
+  module Tm = TreasuryMatch txs abs
+  module Res = Resources txs abs
+  module O = Outputs txs abs
+  module B = CombinedGuard
+
+  module _ (env : V.UTxOEnv) (st : V.UTxOState) (tx : Tx) where
+    open Tx tx
+    open TxBody body
+    open TxWitnesses wits
+    pp = V.UTxOEnv.pparams env
+    outs = fromList (V.allOuts body)
+    InputsOK = I.Guard env st tx
+    FeesOK = F.Guard env st tx
+    PreflightOK = P.Guard env st tx
+    TreasuryOK = Tm.Guard env st tx
+    ResourcesOK = Res.Guard env st tx
+    OutputsOK = O.Guard env st tx
+
+    Covered = B.combined InputsOK FeesOK PreflightOK TreasuryOK ResourcesOK OutputsOK
+
+    Conservation = V.consumed pp st body ≡ V.produced pp st body
+    NoCoinMint = coin mint ≡ 0
+    TimeConversion = ∅ᵐ ≢ᵐ txrdmrs × nothing ≢ proj₂ txVldt →
+      map epochInfoSlotToUTCTime (proj₂ txVldt) ≢ nothing
+    BootstrapLimit = All (λ (a , _) → SumAll.All (const ⊤)
+      (λ addr → BootstrapAddr.attrsSize addr Nat.≤ 64) a) outs
+    OutputNetwork = All (λ (a , _) → netId a ≡ NetworkId) outs
+    WithdrawalNetwork = All (λ a → NetworkIdOf a ≡ NetworkId) (dom txWithdrawals)
+    Remaining = Conservation × NoCoinMint × TimeConversion × BootstrapLimit × OutputNetwork × WithdrawalNetwork
+
+    module _ {after : V.UTxOState} where
+      Step = env V.⊢ st ⇀⦇ tx ,UTXO⦈ after
+      Next = env V.⊢ st ⇀⦇ tx ,UTXOS⦈ after
+
+      rest : Step → Remaining × Next
+      rest (V.UTXO-inductive (_ , _ , _ , _ , _ , _ , g , h , i , _ , _ , _ , _ , _ , o , p , q , _ , _ , step)) =
+        (g , h , i , o , p , q) , step
+
+      sound : Step → B.combined InputsOK FeesOK PreflightOK TreasuryOK ResourcesOK OutputsOK × Remaining × Next
+      sound h = (ins , fee , pre , tr , res , out) , rest h
+        where
+        ins = proj₁ (I.decompose env st tx h)
+        fee = proj₁ (F.decompose env st tx h)
+        pre = proj₁ (P.decompose env st tx h)
+        tr = proj₁ (Tm.decompose env st tx h)
+        res = proj₁ (Res.decompose env st tx h)
+        out = proj₁ (O.decompose env st tx h)
+
+      complete : B.combined InputsOK FeesOK PreflightOK TreasuryOK ResourcesOK OutputsOK × Remaining × Next → Step
+      complete ((ins , fee , pre , tr , (k , l) , out) , (g , h , i , o , p , q) , step)
+        with I.complete txIns refInputs collateralInputs (dom (V.UTxOState.utxo st))
+               (PParams.maxCollateralInputs pp) ins
+           | F.fees-complete env st tx fee
+           | P.complete (V.UTxOEnv.slot env) (proj₁ txVldt) (proj₂ txVldt)
+               txsize (PParams.maxTxSize pp) NetworkId txNetworkId pre
+      ... | a , b , f | d , e | c , j , r =
+        O.assemble env st tx (out ,
+          (a , b , c , d , e , f , g , h , i , j , k , l , o , p , q , r , Tm.complete tr) , step)
+
+      exact : Step ⇔ (Covered × Remaining × Next)
+      exact = mk⇔ sound complete
+
+import AddressGuard
+
+module Addresses (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  open TransactionStructure txs
+  open Equivalence using (to; from)
+  module B = AddressGuard
+  module V = U txs abs
+  module C = Combined txs abs
+
+  attrs : Addr → Maybe ℕ
+  attrs (inj₁ _) = nothing
+  attrs (inj₂ a) = just (BootstrapAddr.attrsSize a)
+
+  Small : Addr → Set
+  Small = SumAll.All (const ⊤) (λ a → BootstrapAddr.attrsSize a Nat.≤ 64)
+  bound : ∀ {a : Addr} → Small a → ∀ n → attrs a ≡ just n → n Nat.≤ 64
+  bound (SumAll.inj₁ _) n ()
+  bound (SumAll.inj₂ h) _ refl = h
+
+  rebuild : ∀ (a : Addr) → (∀ n → attrs a ≡ just n → n Nat.≤ 64) → Small a
+  rebuild (inj₁ _) _ = SumAll.inj₁ tt
+  rebuild (inj₂ a) h = SumAll.inj₂ (h _ refl)
+
+  reward : ∀ (a : RewardAddress) → NetworkIdOf a ≡ RewardAddress.net a
+  reward _ = refl
+
+  module _ (env : V.UTxOEnv) (st : V.UTxOState) (tx : Tx) where
+    Present : TxOut → Set
+    Present o = o ∈ C.outs env st tx
+    Matches : TxOut → Set
+    Matches o = netId (proj₁ o) ≡ NetworkId
+    Attributes : TxOut → Maybe ℕ
+    Attributes o = attrs (proj₁ o)
+    WithdrawalsOK = C.WithdrawalNetwork env st tx
+    Triple = C.BootstrapLimit env st tx × C.OutputNetwork env st tx × WithdrawalsOK
+
+    sound : Triple → B.addresses Present Matches Attributes WithdrawalsOK
+    sound (b , m , w) = (λ o h → m h , bound (b h)) , w
+
+    complete : B.addresses Present Matches Attributes WithdrawalsOK → Triple
+    complete (out , w) =
+      (λ {o} h → rebuild (proj₁ o) (proj₂ (out o h))) , (λ {o} h → proj₁ (out o h)) , w
+
+    Guard = B.addresses Present Matches Attributes WithdrawalsOK
+    Remaining = C.Conservation env st tx × C.NoCoinMint env st tx × C.TimeConversion env st tx
+    Covered = C.Covered env st tx × Guard
+
+    module _ {after : V.UTxOState} where
+      Step = env V.⊢ st ⇀⦇ tx ,UTXO⦈ after
+      Next = env V.⊢ st ⇀⦇ tx ,UTXOS⦈ after
+
+      decompose : Step → Covered × Remaining × Next
+      decompose h with C.sound env st tx h
+      ... | prev , (g , m , t , addr) , step = (prev , sound addr) , (g , m , t) , step
+
+      assemble : Covered × Remaining × Next → Step
+      assemble ((prev , guard) , (g , m , t) , step) =
+        C.complete env st tx (prev , (g , m , t , complete guard) , step)
+
+      exact : Step ⇔ (Covered × Remaining × Next)
+      exact = mk⇔ decompose assemble
+
+-- UTXO 590–591 uses functor map. Its outer presence does not imply
+-- success of the partial conversion stored inside.
+module UpperMapping (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  open TransactionStructure txs
+  open AbstractFunctions abs
+  module C = Combined txs abs
+  module V = U txs abs
+
+  failed : ∀ (s : Slot) → epochInfoSlotToUTCTime s ≡ nothing →
+    map epochInfoSlotToUTCTime (just s) ≡ just nothing
+  failed s h = cong just h
+
+  present : ∀ {u : Maybe Slot} → nothing ≢ u → map epochInfoSlotToUTCTime u ≢ nothing
+  present {nothing} h = ⊥-elim (h refl)
+  present {just _} _ = λ ()
+
+  literal : ∀ (env : V.UTxOEnv) (st : V.UTxOState) (tx : Tx) → C.TimeConversion env st tx
+  literal env st tx (_ , h) = present {proj₂ (TxBody.txVldt (Tx.body tx))} h

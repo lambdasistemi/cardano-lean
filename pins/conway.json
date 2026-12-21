@@ -16,7 +16,10 @@
     "src/Ledger/Conway/Specification/Utxow.lagda.md": "02d5acd194157b59ec329dbd3451c8157f1159c80824e6d9e02b681708e9559b",
     "src/Ledger/Conway/Specification/Script/Validation.lagda.md": "4e1630027a88d0cb35ed1eb251f90e93ae77d81bbbe109c26cc0f4201a887801",
     "src/Ledger/Prelude/Instances.lagda.md": "f8b3af300d41494019b49172d1d1b503d98d7af1bc0e9babd71ffe7204c3fa3d",
-    "src/Ledger/Prelude/Base.lagda.md": "58d4d8824dc9415131994609032ed7dbd3d49aa1f3b5c4f5907377653a1fe47c"
+    "src/Ledger/Prelude/Base.lagda.md": "58d4d8824dc9415131994609032ed7dbd3d49aa1f3b5c4f5907377653a1fe47c",
+    "src/Ledger/Prelude.lagda.md": "24d0a3ec8503021e41398fd1be1fb55def9cb65bd71ccf14aedc60fab05899e7",
+    "src/Ledger/Conway/Foreign/Script/Structure.agda": "e12ace8f9d92eae6cd9daad6fdd28f1c2cf85e6e52f1190aa84fe4e00f50f292",
+    "src/Ledger/Core/Specification/Address.lagda.md": "51c13ccb815a609e7b0aeda785f6a385afa5105af281b3d647704edf70eb75c0"
   },
   "rules": {
     "interval": {
@@ -733,6 +736,276 @@
         "CardanoTreasury NodeSpec.Treasury.zero_iff"
       ],
       "review": "For all local treasury amounts the transaction may omit its current treasury. A present amount must equal the local amount. An explicit zero passes exactly at local zero. Other UTXO premises and the UTXOS step remain separate."
+    },
+    "inputs": {
+      "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+      "line": 582,
+      "declaration": "∙ txIns",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 583,
+          "declaration": "∙ txIns ∪"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 587,
+          "declaration": "∙ lengthˢ"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 147,
+          "declaration": "TxIn"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 167,
+          "declaration": "txIns"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 168,
+          "declaration": "refInputs"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 169,
+          "declaration": "collateralInputs"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/PParams.lagda.md",
+          "line": 178,
+          "declaration": "maxCollateralInputs"
+        },
+        {
+          "file": "src/Ledger/Prelude.lagda.md",
+          "line": 45,
+          "declaration": "open import abstract-set-theory.FiniteSetTheory"
+        }
+      ],
+      "agda": [
+        "Inputs.sound",
+        "Inputs.complete"
+      ],
+      "model": "CardanoInputs NodeSpec.Inputs.check_iff",
+      "bridge": "Correspondence Conway.inputs",
+      "also": [
+        "CardanoInputs NodeSpec.Inputs.distinctCount_eq",
+        "CardanoInputs NodeSpec.Inputs.distinctCount_congr"
+      ],
+      "review": "For all UTXO inputs at least one spending input is required. Every spending, reference and collateral input must belong to the UTXO domain. Distinct collateral count may equal the limit. Labels must preserve and reflect transaction ID and index equality, and all four lists must preserve membership. The pinned finite set model supplies a unique enumeration. Other UTXO premises remain separate."
+    },
+    "resources": {
+      "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+      "line": 594,
+      "declaration": "∙ refScriptsSize",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 595,
+          "declaration": "∙ totExUnits"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 60,
+          "declaration": "totExUnits"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 182,
+          "declaration": "refScriptsSize"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Abstract.lagda.md",
+          "line": 51,
+          "declaration": "scriptSize"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/PParams.lagda.md",
+          "line": 175,
+          "declaration": "maxTxExUnits"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/PParams.lagda.md",
+          "line": 198,
+          "declaration": "maxRefScriptSizePerTx"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Script/Base.lagda.md",
+          "line": 39,
+          "declaration": "Language"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Script/Base.lagda.md",
+          "line": 49,
+          "declaration": "field  _≤ᵉᵘ_"
+        },
+        {
+          "file": "src/Ledger/Conway/Foreign/Script/Structure.agda",
+          "line": 58,
+          "declaration": "; ExUnits"
+        },
+        {
+          "file": "src/Ledger/Conway/Foreign/Script/Structure.agda",
+          "line": 66,
+          "declaration": "; _≤ᵉᵘ_"
+        },
+        {
+          "file": "src/Ledger/Conway/Foreign/Script/Structure.agda",
+          "line": 73,
+          "declaration": "_ = Conversion.fromBundle"
+        }
+      ],
+      "agda": [
+        "Resources.sound",
+        "Resources.complete"
+      ],
+      "model": "CardanoResources NodeSpec.Resources.check_iff",
+      "bridge": "Correspondence Conway.resources",
+      "also": [
+        "CardanoResources NodeSpec.Resources.refOK_iff",
+        "CardanoResources NodeSpec.Resources.unitsOK_iff",
+        "CardanoResources NodeSpec.Resources.at_limit",
+        "CardanoResources NodeSpec.Resources.relax"
+      ],
+      "review": "For all UTXO inputs reference size must fit its per-transaction limit and total declared execution units must fit the transaction budget. Project only under the componentwise order law on memory and steps, as in the pinned foreign pair. Equal limits pass and larger limits preserve acceptance. Use supplied ledger aggregates, not raw transaction size or actual execution costs."
+    },
+    "combined": {
+      "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+      "line": 565,
+      "declaration": "UTXO-inductive",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 588,
+          "declaration": "∙ consumed"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 589,
+          "declaration": "∙ coin mint"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 590,
+          "declaration": "∙ (∅ᵐ"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 600,
+          "declaration": "∙ ∀["
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 602,
+          "declaration": "∙ ∀["
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 603,
+          "declaration": "∙ ∀["
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 606,
+          "declaration": "∙ Γ"
+        }
+      ],
+      "agda": [
+        "Combined.sound",
+        "Combined.complete"
+      ],
+      "model": "CardanoUTXO NodeSpec.UTXO.check_iff",
+      "bridge": "Correspondence Conway.combined",
+      "review": "For each environment, pre-state, transaction and post-state, UTXO iff six covered groups (1–6, 10–14, 18–19), residual premises 7–9 and 15–17 and the UTXOS step to that post-state. The executable guard checks the six groups on supplied projections of the same ledger inputs under the stated component laws, using one distinct collateral count for both fees and resolution."
+    },
+    "addresses": {
+      "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+      "line": 601,
+      "declaration": "Sum.All",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 600,
+          "declaration": "∙ ∀["
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 602,
+          "declaration": "∙ ∀["
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 603,
+          "declaration": "∙ ∀["
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 236,
+          "declaration": "allOuts"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 148,
+          "declaration": "TxOut"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 176,
+          "declaration": "txWithdrawals"
+        },
+        {
+          "file": "src/Ledger/Core/Specification/Address.lagda.md",
+          "line": 100,
+          "declaration": "attrsSize"
+        },
+        {
+          "file": "src/Ledger/Core/Specification/Address.lagda.md",
+          "line": 143,
+          "declaration": "HasNetworkId-RewardAddress"
+        },
+        {
+          "file": "src/Ledger/Core/Specification/Address.lagda.md",
+          "line": 157,
+          "declaration": "Addr"
+        },
+        {
+          "file": "src/Ledger/Core/Specification/Address.lagda.md",
+          "line": 183,
+          "declaration": "netId (inj₁"
+        },
+        {
+          "file": "src/Ledger/Core/Specification/Address.lagda.md",
+          "line": 184,
+          "declaration": "netId (inj₂"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Abstract.lagda.md",
+          "line": 54,
+          "declaration": "epochInfoSlotToUTCTime"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 591,
+          "declaration": "map epochInfoSlotToUTCTime"
+        },
+        {
+          "file": "src/Prelude.lagda.md",
+          "line": 65,
+          "declaration": "renaming"
+        }
+      ],
+      "agda": [
+        "Addresses.sound",
+        "Addresses.complete"
+      ],
+      "model": "CardanoAddresses NodeSpec.Addresses.check_iff",
+      "bridge": "Correspondence Conway.addresses",
+      "also": [
+        "CardanoAddresses NodeSpec.Addresses.valid_iff",
+        "CardanoAddresses NodeSpec.Addresses.combined_iff"
+      ],
+      "review": "For all transactions check every ordinary output and any collateral return. Base addresses have no bootstrap size. Bootstrap attributes may equal 64. Every output and withdrawal account must use the environment network even if the transaction network declaration is omitted. Preserve address kind, attributes, network equality, order, return presence and domain membership. Addresses.exact keeps residual premises 7–9 and the UTXOS step."
     }
   }
 }

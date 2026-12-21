@@ -14,6 +14,10 @@ from coverage import check
 from equations import render
 from fees import render_fees
 from native import render_native
+from addresses import render_addresses
+from combined import render_combined
+from resources import render_resources
+from inputs import render_inputs
 from treasury import render_treasury
 from preflight import render_preflight
 from outputs import render_outputs
@@ -70,6 +74,14 @@ def mutation(name, before, after):
         module, generate = "PreflightGuard", render_preflight
     elif name == "treasury":
         module, generate = "TreasuryGuard", render_treasury
+    elif name == "inputs":
+        module, generate = "InputsGuard", render_inputs
+    elif name == "resources":
+        module, generate = "ResourceGuard", render_resources
+    elif name == "combined":
+        module, generate = "CombinedGuard", render_combined
+    elif name == "addresses":
+        module, generate = "AddressGuard", render_addresses
     elif name == "native":
         module, generate = "Native", render_native
     elif name in ("fees", "linearFee"):
@@ -90,7 +102,7 @@ def mutation(name, before, after):
         subprocess.run(["lean", "-o", f"{module}.olean", f"{module}.lean"], cwd=path, env=env, check=True)
         proof = subprocess.run(["lean", "Correspondence.lean"], cwd=path, env=env, text=True,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        reason = "unsolved goals" if stake or name in ("interval", "collateral", "settlement", "fees", "linearFee", "native", "witnesses", "minCoin", "outputSize", "preflight", "treasury") else "type mismatch"
+        reason = "unsolved goals" if stake or name in ("interval", "collateral", "settlement", "fees", "linearFee", "native", "witnesses", "minCoin", "outputSize", "preflight", "treasury", "inputs", "resources", "combined", "addresses") else "type mismatch"
         # A syntax/import error or a failure in a different theorem is no evidence.
         source = (path / "Correspondence.lean").read_text().splitlines()
         errors = re.findall(r"Correspondence.lean:(\d+):\d+: error", proof.stdout)
@@ -139,3 +151,8 @@ if __name__ == "__main__":
     mutation("preflight", "bytes ≤ limit", "bytes < limit")
     mutation("preflight", "absent ⊎ matching", "matching ⊎ matching")
     mutation("treasury", "just localAmount", "just 0")
+    mutation("inputs", "count ≤ limit", "count < limit")
+    mutation("resources", "bytes ≤ cap", "bytes < cap")
+    mutation("resources", "steps ≤ maxSteps", "steps ≤ maxMemory")
+    mutation("combined", "× treasury ×", "× resources ×")
+    mutation("addresses", "n ≤ 64", "n < 64")

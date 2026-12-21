@@ -1,3 +1,11 @@
+import CardanoAddresses
+import AddressGuard
+import CardanoUTXO
+import CombinedGuard
+import CardanoResources
+import ResourceGuard
+import CardanoInputs
+import InputsGuard
 import CardanoTreasury
 import TreasuryGuard
 import CardanoPreflight
@@ -170,5 +178,51 @@ theorem preflight (slot : Nat) (lo hi : Option Nat) (txsize maxTxSize expected :
 theorem treasury (localAmount : Nat) (declared : Option Nat) :
     NodeSpec.Treasury.check localAmount declared = true ↔ treasuryGuard localAmount declared := by
   simp only [NodeSpec.Treasury.check_iff, treasuryGuard]
+
+theorem inputs (spending references collateral resolved : List Nat) (maxCollateral : Nat) :
+    NodeSpec.Inputs.check spending references collateral resolved maxCollateral = true ↔
+      inputsGuard (∃ k, k ∈ spending) (∀ k ∈ spending, k ∈ resolved)
+        (∀ k ∈ references, k ∈ resolved) (∀ k ∈ collateral, k ∈ resolved)
+        (NodeSpec.Inputs.distinctCount collateral) maxCollateral := by
+  simp only [NodeSpec.Inputs.check_iff, inputsGuard, List.mem_append, or_imp, forall_and]
+  have present : spending ≠ [] ↔ ∃ k, k ∈ spending := by cases spending <;> simp
+  simp only [present, and_assoc]
+
+theorem resources (bytes cap : Nat) (used limit : NodeSpec.Resources.ExUnits) :
+    NodeSpec.Resources.check bytes cap used limit = true ↔
+      resourceGuard bytes cap used.1 used.2 limit.1 limit.2 := by
+  simp only [NodeSpec.Resources.check_iff, resourceGuard]
+
+theorem combined {V : Type} [DecidableEq V] (ops : Operations V) (r : NodeSpec.UTXO.Resolved V) :
+    NodeSpec.UTXO.check ops r = true ↔
+      combinedGuard
+        (inputsGuard (∃ k, k ∈ r.spending) (∀ k ∈ r.spending, k ∈ r.resolved)
+          (∀ k ∈ r.references, k ∈ r.resolved) (∀ k ∈ r.collateral, k ∈ r.resolved)
+          (NodeSpec.Inputs.distinctCount r.collateral) r.maxCollateral)
+        (feeGuard r.minimumFee r.fee (r.redeemerCount ≠ 0)
+          (NodeSpec.Inputs.distinctCount r.collateral ≠ 0) (∀ k ∈ r.keyLocks, k = true)
+          (balanced ops r.feeInputs)
+          (collateralBound r.fee r.percent (charge ops r.feeInputs))
+          (settlementGuard (ops.coin r.inputs) (ops.coin r.outputs)
+            (charge ops r.feeInputs) r.declared))
+        (preflightGuard (Bounds.interval r.slot r.lo r.hi) r.txsize r.maxTxSize
+          (r.network = none) (r.network = some r.expected))
+        (treasuryGuard r.localAmount r.treasury)
+        (resourceGuard r.bytes r.maxBytes r.used.1 r.used.2 r.limit.1 r.limit.2)
+        (∀ o ∈ r.ordinary ++ r.collateralReturn.toList,
+          outputSizeGuard (outputGuard o.bytes r.price (fun n => n ≤ o.coin))
+            o.valueSize r.maxValSize) := by
+  have one (o : NodeSpec.Outputs.Output) :=
+    outputSize id (fun a b : Nat => a ≤ b) r.price r.maxValSize o o.coin (fun _ => Iff.rfl)
+  simp only [NodeSpec.UTXO.check, Bool.and_eq_true, combinedGuard, inputs, fees, preflight,
+    treasury, resources, NodeSpec.Outputs.checkAll, List.all_eq_true, one, id_eq, and_assoc,
+    NodeSpec.UTXO.Resolved.feeInputs]
+
+theorem addresses (expected : Nat) (ordinary : List NodeSpec.Addresses.Address)
+    (collateralReturn : Option NodeSpec.Addresses.Address) (withdrawals : List Nat) :
+    NodeSpec.Addresses.check expected ordinary collateralReturn withdrawals = true ↔
+      addressGuard (· ∈ ordinary ++ collateralReturn.toList) (fun a => a.network = expected)
+        NodeSpec.Addresses.Address.bootstrapAttrs (∀ n ∈ withdrawals, n = expected) := by
+  simp only [NodeSpec.Addresses.check_iff, NodeSpec.Addresses.Conditions, addressGuard]
 
 end Conway

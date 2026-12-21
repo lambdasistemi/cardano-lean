@@ -11,6 +11,10 @@ python3 checks/mincoin.py | diff -u lean/MinCoinGuard.lean -
 python3 checks/outputs.py | diff -u lean/OutputGuard.lean -
 python3 checks/preflight.py | diff -u lean/PreflightGuard.lean -
 python3 checks/treasury.py | diff -u lean/TreasuryGuard.lean -
+python3 checks/inputs.py | diff -u lean/InputsGuard.lean -
+python3 checks/resources.py | diff -u lean/ResourceGuard.lean -
+python3 checks/combined.py | diff -u lean/CombinedGuard.lean -
+python3 checks/addresses.py | diff -u lean/AddressGuard.lean -
 lake build
 lake env lean -DwarningAsError=true lean/Axioms.lean | diff -u checks/axioms.txt -
 export INVENTORY

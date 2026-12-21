@@ -50,6 +50,18 @@ and translator dependencies in the consuming projects.
    lean/PreflightGuard.lean`. Keep the omitted network ID distinct from zero.
    For [treasury](agda/TreasuryGuard.agda), use `python3 checks/treasury.py >
    lean/TreasuryGuard.lean`. Preserve absence separately from a zero amount.
+   For [inputs](agda/InputsGuard.agda), use `python3 checks/inputs.py >
+   lean/InputsGuard.lean`. Review the three domain inclusions and count
+   distinct collateral inputs. For [resource limits](agda/ResourceGuard.agda),
+   use `python3 checks/resources.py > lean/ResourceGuard.lean`. Keep memory
+   and steps in order and review the supplied aggregate measurements.
+   Regenerate the [combined guard](agda/CombinedGuard.agda) with
+   `python3 checks/combined.py > lean/CombinedGuard.lean`. Check that every
+   UTXO premise occurs in the covered groups or in the explicit remainder.
+   Regenerate [addresses](agda/AddressGuard.agda) with
+   `python3 checks/addresses.py > lean/AddressGuard.lean`. Include the
+   optional return and all withdrawal accounts. Preserve the distinction
+   between outer presence and successful upper-slot conversion.
    Review the projection of both state and certificate
    inputs, especially missing amounts. Keep the syntax accepted
    by the renderer small enough to review. Prove the corresponding Lean

@@ -1,15 +1,20 @@
 # Cardano ledger rules in Lean
 
-This library formalizes transaction interval, size, network and treasury checks, all
-six native script constructors, script witnesses, four stake account edits,
-output minimums and size limits, fees and collateral. Slots and coin amounts
-are natural numbers. Interval endpoints are independently optional.
+This library formalizes input resolution, transaction interval, size,
+network, address and treasury checks, all six native script constructors, script
+witnesses, four stake account edits, output minimums, resource and size limits, fees
+and collateral. Slots and coin amounts are natural numbers. Interval
+endpoints are independently optional.
 
 | Rule | True exactly when | Lean theorem |
 | --- | --- | --- |
 | [Slot membership](lean/CardanoInterval.lean) | The slot meets every present bound, inclusive below and exclusive above | `NodeSpec.Payment.interval_iff` |
 | [Transaction preflight](lean/CardanoPreflight.lean) | The slot is in bounds, transaction size fits and any declared network ID matches | `NodeSpec.Preflight.sizeOK_iff`, `networkOK_iff`, `check_iff` |
 | [Current treasury](lean/CardanoTreasury.lean) | The amount is absent or equals the local treasury | `NodeSpec.Treasury.check_iff`, `omitted`, `zero_iff` |
+| [Input resolution](lean/CardanoInputs.lean) | Spending is nonempty, every input resolves and distinct collateral count fits | `NodeSpec.Inputs.check_iff`, `distinctCount_eq`, `distinctCount_congr` |
+| [Transaction resources](lean/CardanoResources.lean) | Reference size, memory and steps each fit the corresponding transaction limit | `NodeSpec.Resources.refOK_iff`, `unitsOK_iff`, `check_iff`, `at_limit`, `relax` |
+| [Combined UTXO checks](lean/CardanoUTXO.lean) | All six groups of covered premises hold on the supplied data | `NodeSpec.UTXO.check_iff` |
+| [Output and withdrawal addresses](lean/CardanoAddresses.lean) | All output and withdrawal networks match and bootstrap attributes fit | `NodeSpec.Addresses.valid_iff`, `check_iff`, `combined_iff` |
 | [Start lock](lean/CardanoTimelock.lean) | A lower bound exists and is at least the lock | `NodeSpec.Timelock.start_iff` |
 | [Expiry lock](lean/CardanoTimelock.lean) | An upper bound exists and is at most the lock | `NodeSpec.Timelock.expire_iff` |
 | [Native script](lean/CardanoTimelock.lean) | The recursive Boolean evaluator accepts exactly the valid scripts | `NodeSpec.Timelock.eval_iff`, `sig_iff`, `every_iff`, `one_iff`, `threshold_iff`, `count_iff` |
@@ -42,6 +47,10 @@ The interval can even be empty or reversed.
 | [evalTSt](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Timelock.lagda.md#L82) | `Locks.start-sound`, `start-complete` | `Conway.start` |
 | [UTXO preflight](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L584-L604) | `Preflight.sound`, `complete`, `decompose`, `assemble` | `Conway.preflight` |
 | [Current treasury premise](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L605) | `TreasuryMatch.sound`, `complete`, `decompose`, `assemble` | `Conway.treasury` |
+| [UTXO inputs](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L582-L587) | `Inputs.sound`, `complete`, `inhabited`, `enumeration`, `decompose`, `assemble` | `Conway.inputs` |
+| [UTXO resources](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L594-L595) | `Resources.sound`, `complete`, `Projected.scalar`, `decompose`, `assemble` | `Conway.resources` |
+| [UTXO composition](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L565-L608) | `Combined.sound`, `complete`, `exact` | `Conway.combined` |
+| [UTXO addresses](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L600-L603) | `Addresses.sound`, `complete`, `decompose`, `assemble`, `exact` | `Conway.addresses` |
 | [evalTEx](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Timelock.lagda.md#L83) | `Locks.expire-sound`, `expire-complete` | `Conway.expire` |
 | [evalTimelock](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Timelock.lagda.md#L77-L83) | `Scripts.sound`, `complete` | `Conway.native` |
 | [UTXOW-inductive](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxow.lagda.md#L232-L259) | `Witnesses.sound`, `complete`, `decompose`, `assemble` | `Conway.witnesses` |
@@ -72,6 +81,94 @@ to conjunctions, preserving the conditional.
 The remaining trust boundary includes the renderers
 and the interpretation of natural numbers, optional values and propositions
 in the two languages. Neither kernel checks the other kernel's proof terms.
+
+## Combined UTXO checks
+
+`NodeSpec.UTXO.check ops r` decides 13 of the 19 premises before the
+[UTXOS transition](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L582-L608). `check_iff` is universal
+over the supplied data, with decidable equality on values. It characterizes
+the Boolean result by `Conditions ops r`. For example, spending input 1
+with collateral labels `[3,3]` and collateral limit 1 passes the count
+check. With a nonempty redeemer map, removing both copies fails the
+conditional collateral check even though the count is now below the limit.
+
+| Group | UTXO premises | What to supply from the same environment, state and transaction |
+| --- | --- | --- |
+| [Inputs](#input-resolution-and-collateral-count) | 1, 2, 6 | All three input memberships and the UTXO domain with faithful labels, plus the collateral count limit |
+| [Fees](#fee-and-conditional-collateral) | 4, 5 | Ledger minimum fee, paid fee, percentage, redeemer count, collateral key checks, both full balances and optional total collateral |
+| [Preflight](#transaction-preflight) | 3, 10, 18 | Slot and optional bounds with their order, transaction size and limit, expected network and optional declaration with faithful labels |
+| [Treasury](#current-treasury) | 19 | Environment amount and optional current treasury |
+| [Resources](#transaction-resource-limits) | 11, 12 | Ledger reference size and total declared execution units, protocol limits and the componentwise comparison law |
+| [Outputs](#checking-the-value-size-as-well) | 13, 14 | Each indexed output's serialized size, value size and coin under the injected order law, optional return last, byte price and value size limit |
+
+The fee inputs reuse the distinct collateral count from the input list.
+The caller supplies the value operations with faithful equality, coin
+projection, injection and addition. `inputs` is the balance restricted to
+collateral inputs and `outputs` is the empty or singleton return balance.
+The return must agree with the optional output used for output checks.
+Preserve every optional field and the distinction between an empty and
+a nonempty redeemer map. No linear fee specialization is required.
+
+Agda's `Combined.exact` proves, for each fixed environment, pre-state,
+transaction and post-state, that UTXO is equivalent to the six groups,
+the following six remaining premises and the UTXOS step to that post-state.
+
+* Premises 7 and 8 require conservation and zero coin in the mint.
+* Premise 9 checks outer presence after mapping the upper slot when
+  the redeemer map is nonempty and an upper bound exists. See the
+  [conversion boundary](#upper-slot-conversion) below.
+* Premise 15 limits bootstrap address attribute size to 64.
+* Premises 16 and 17 check the networks of outputs and withdrawal accounts.
+
+The [composition](agda/CombinedGuard.agda) and [renderer](checks/combined.py)
+preserve the six-way conjunction. `Conway.combined` relates the executable
+check to the rendered component equations, using coin order for the output
+projection. The Agda result keeps abstract value and execution unit orders.
+The table's projection requirements connect the two interpretations.
+Neither kernel checks that a caller derived consistent measurements from
+a serialized transaction. Passing this check alone gives no UTXO or
+UTXOW transition.
+
+### Output and withdrawal addresses
+
+`NodeSpec.Addresses.check expected ordinary collateralReturn withdrawals`
+checks all output addresses, including a return if present, and every
+network in the withdrawal map's domain. Project each
+[address](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Core/Specification/Address.lagda.md#L90-L108) to its network
+and an optional bootstrap attribute size. A base address has `none`.
+A bootstrap address has `some n`, including `some 0`. Use labels preserving
+and reflecting network equality. With expected network 1, `⟨1,some 64⟩`
+passes and `⟨1,some 65⟩` fails. A wrong network on the return alone or a
+single withdrawal account also fails. The transaction's optional network
+declaration has no effect on these three checks.
+
+`Addresses.combined ops r ordinary collateralReturn withdrawals` uses
+`r.expected` and adds the [address predicate](agda/AddressGuard.agda)
+to the previous check. Supply one address per ordinary output in the
+same order as `r.ordinary`, the address of the very same optional return
+as `r.collateralReturn`, and the networks of all withdrawal accounts.
+These are caller obligations. No address decoding, alignment check or
+derivation from credentials is performed. `combined_iff` is universal
+over the supplied data. The [renderer](checks/addresses.py) preserves
+the universal output test and the withdrawal predicate.
+
+For any fixed UTXO transition, Agda's `Addresses.exact` combines these
+three premises with the previous 13. Reconstruction still requires
+conservation, zero coin mint, the literal upper-slot premise and the
+UTXOS transition to the same final state.
+
+### Upper slot conversion
+
+The pinned [prose](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L553-L558)
+describes successful translation to UTC. The [constructor](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L590-L592)
+uses [functor map](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Prelude.lagda.md#L64-L65) with a
+[partial conversion](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Abstract.lagda.md#L54).
+For example, if the upper bound is `just s` and conversion of `s` returns
+`nothing`, mapping gives `just nothing`. It differs from outer `nothing`.
+An absent upper bound makes the antecedent false. Agda's
+`UpperMapping.failed`, `present` and `literal` establish this distinction
+and prove the pinned premise for every input. Successful UTC translation
+cannot be inferred. The composition retains the literal premise unchanged.
 
 ## Transaction preflight
 
@@ -107,6 +204,62 @@ The [Agda equation](agda/TreasuryGuard.agda) and [renderer](checks/treasury.py)
 keep omission distinct from a declaration. This premise compares supplied
 amounts. It does not derive the treasury balance or validate withdrawals.
 The other UTXO premises and the UTXOS step are required for reconstruction.
+
+## Input resolution and collateral count
+
+`NodeSpec.Inputs.check spending references collateral resolved maxCollateral`
+requires a spending input, membership of every input from all three groups
+in the UTXO domain, and at most `maxCollateral` distinct collateral inputs.
+For each [input](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Transaction.lagda.md#L147) use a natural label preserving
+and reflecting equality of both transaction ID and index. Preserve membership
+in each group and the resolved domain. The test allows overlap among groups.
+It checks neither the associated output values nor other UTXO premises.
+
+At limit 1, spending `[1]`, references `[2]` and collateral `[3,3]` pass
+with domain `[1,2,3]`. Adding a resolved fourth input to collateral breaks
+the limit. Dropping 2 from the domain fails reference resolution. With no
+spending inputs, references and collateral cannot satisfy nonemptiness.
+
+Agda's `Inputs.inhabited` proves that inequality with the empty set gives
+a member in the pinned list model and conversely. `Inputs.enumeration`
+exhibits a duplicate-free list with the same membership and length equal
+to `lengthˢ`. Lean's `distinctCount_eq` gives that length for every such
+enumeration. `distinctCount_congr` permits reordering and repetitions.
+The [guard](agda/InputsGuard.agda) and [renderer](checks/inputs.py)
+separate each domain inclusion. Reconstructing UTXO also needs the other
+premises and the UTXOS step.
+
+## Transaction resource limits
+
+`NodeSpec.Resources.check bytes maxBytes used limit` takes natural
+reference script sizes and pairs of natural numbers for execution memory
+and steps, in that order. Use the aggregates for the same transaction and
+UTXO state, with both limits from its protocol parameters.
+
+* `bytes` is [refScriptsSize](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L181-L182).
+  Agda's `Resources.measured` checks the sum of the supplied
+  [scriptSize](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Abstract.lagda.md#L51) over the ledger's
+  list of reference scripts. Preserve this traversal and its multiplicities.
+  `maxBytes` is `maxRefScriptSizePerTx`.
+* `used` is the projection of [totExUnits](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L59-L60),
+  the monoid sum of declared execution units in the redeemer map.
+  `limit` is the corresponding projection of `maxTxExUnits`. The proof
+  does not measure script execution or calculate serialization sizes.
+
+The [ledger interface](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Base.lagda.md#L39-L51)
+leaves the execution unit type and comparison abstract. `Resources.decompose`
+and `assemble` retain that relation, the other UTXO premises and the UTXOS
+step. `Projected.scalar` additionally requires a projection preserving and
+reflecting the comparison as componentwise order. `Concrete` instantiates
+the projection with the identity on pairs. Its comparison follows the
+[pinned foreign instance](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Foreign/Script/Structure.agda#L58-L73).
+This file is tracked as a source reference. The safe proof does not import
+the foreign backend. The [Agda equation](agda/ResourceGuard.agda) and
+[renderer](checks/resources.py) use the three scalar inequalities.
+
+With limits 4 bytes, 5 memory and 8 steps, usage `4 (5,8)` passes.
+Usage `4 (4,9)` fails despite spare memory. Raising any limits while
+holding usage fixed preserves acceptance.
 
 ## Native scripts
 
@@ -394,10 +547,12 @@ The controls change one boundary at a time and require both kernels to reject th
 corresponding proofs after the changed equations compile.
 Use `nix develop` for Lean 4.35.0 and `bash checks/check.sh` while editing.
 
-Import `CardanoTreasury`, `CardanoPreflight`, `CardanoOutputs`, `CardanoMinCoin`, `CardanoInterval`, `CardanoTimelock`, `CardanoWitnesses`, `CardanoStake`, `CardanoCollateral`, `CardanoFees` or
+Import `CardanoAddresses`, `CardanoUTXO`, `CardanoResources`, `CardanoInputs`, `CardanoTreasury`, `CardanoPreflight`,
+`CardanoOutputs`, `CardanoMinCoin`, `CardanoInterval`, `CardanoTimelock`,
+`CardanoWitnesses`, `CardanoStake`, `CardanoCollateral`, `CardanoFees` or
 `Correspondence` from the `cardanoLean` Lake package. Decoding, pool and
-credential DRep delegation, whole transaction
-acceptance and node equivalence are outside the proved scope.
+credential DRep delegation, whole transaction acceptance and node
+equivalence are outside the proved scope.
 
 ## Haskell reference
 
