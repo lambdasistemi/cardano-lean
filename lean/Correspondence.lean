@@ -1,3 +1,11 @@
+import CardanoTreasury
+import TreasuryGuard
+import CardanoPreflight
+import PreflightGuard
+import CardanoOutputs
+import OutputGuard
+import CardanoMinCoin
+import MinCoinGuard
 import CardanoWitnesses
 import WitnessGuard
 import Native
@@ -136,5 +144,31 @@ theorem witnesses (c : Context) (need refs supplied : List Nat) (scripts : Witne
       witnessGuard (· ∈ need) (· ∈ refs) (· ∈ supplied) (· ∈ scripts) Prod.fst
         (fun w => Valid c w.2) := by
   simp only [checkScripts_iff, NativeValid, Coverage, witnessGuard]
+
+theorem minCoin {V : Type} (inject : Nat → V) (le : V → V → Prop)
+    (bytes price : Nat) (value : V) :
+    NodeSpec.MinCoin.Enough inject le bytes price value ↔
+      outputGuard bytes price (fun n => le (inject n) value) := by
+  simp only [NodeSpec.MinCoin.Enough, NodeSpec.MinCoin.minimum, outputGuard]
+
+theorem outputSize {V : Type} (inject : Nat → V) (le : V → V → Prop)
+    (price limit : Nat) (o : NodeSpec.Outputs.Output) (v : V)
+    (order : ∀ n, le (inject n) v ↔ n ≤ o.coin) :
+    NodeSpec.Outputs.check price limit o = true ↔
+      outputSizeGuard (outputGuard o.bytes price (fun n => le (inject n) v)) o.valueSize limit := by
+  simp only [NodeSpec.Outputs.check, Bool.and_eq_true, decide_eq_true_eq,
+    ← NodeSpec.MinCoin.coin_iff inject le o.bytes price o.coin v order,
+    minCoin, outputSizeGuard]
+
+theorem preflight (slot : Nat) (lo hi : Option Nat) (txsize maxTxSize expected : Nat)
+    (declared : Option Nat) :
+    NodeSpec.Preflight.check slot lo hi txsize maxTxSize expected declared = true ↔
+      preflightGuard (Bounds.interval slot lo hi) txsize maxTxSize
+        (declared = none) (declared = some expected) := by
+  simp only [NodeSpec.Preflight.check_iff, interval, preflightGuard]
+
+theorem treasury (localAmount : Nat) (declared : Option Nat) :
+    NodeSpec.Treasury.check localAmount declared = true ↔ treasuryGuard localAmount declared := by
+  simp only [NodeSpec.Treasury.check_iff, treasuryGuard]
 
 end Conway

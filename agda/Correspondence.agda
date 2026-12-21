@@ -689,3 +689,247 @@ module Witnesses (txs : TransactionStructure) (abs : AbstractFunctions txs) wher
           needed : ∀ {k : ScriptHash} → k ∈ supplied → k ∈ need
           needed {k} h with to (represented {k}) h
           ... | s , p , refl = proj₁ (ok s p)
+
+import MinCoinGuard
+
+module OutputMinimum (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  open TransactionStructure txs
+  open AbstractFunctions abs
+  open Equivalence using (to; from)
+  module V = U txs abs
+  module B = MinCoinGuard
+
+  -- Keep the actual value order. The coin projection requires an extra law.
+  module _ (bytes price : ℕ) (v : Value) where
+    Accept : ℕ → Set
+    Accept n = inject n ≤ᵗ v
+
+    sound : inject ((160 + bytes) * price) ≤ᵗ v → B.minCoin bytes price Accept
+    sound h = h
+
+    complete : B.minCoin bytes price Accept → inject ((160 + bytes) * price) ≤ᵗ v
+    complete h = h
+
+    coin-test : (∀ n → Accept n ⇔ n Nat.≤ coin v) →
+      B.minCoin bytes price Accept ⇔ (160 + bytes) * price Nat.≤ coin v
+    coin-test order = order _
+
+  withoutMinimum : ∀ {A B C D E F G H I J K L M N : Set} →
+    (A × B × C × D × E × F × G × H × I × J × K × L × M × N →
+     A × B × C × D × E × F × G × H × I × J × K × L × M × N) → Set
+  withoutMinimum {A} {B} {C} {D} {E} {F} {G} {H} {I} {J} {K} {L} {N = N} _ =
+    A × B × C × D × E × F × G × H × I × J × K × L × N
+
+  module _ (env : V.UTxOEnv) (st : V.UTxOState) (tx : Tx) where
+    price = PParams.coinsPerUTxOByte (V.UTxOEnv.pparams env)
+    bytes = serSizeTxOut tx
+    entries = fromList (V.ixTxOuts (V.allOuts (Tx.body tx)))
+    Guard = All (λ (ix , out) → B.minCoin (bytes ix) price (Accept (bytes ix) price (getValue out))) entries
+    H = proj₁ (V.UTXO-premises {Γ = env} {s = st} {tx = tx})
+    Rest = withoutMinimum (λ (h : H) → h)
+
+    decompose : ∀ {after} → env V.⊢ st ⇀⦇ tx ,UTXO⦈ after →
+      Guard × Rest × env V.⊢ st ⇀⦇ tx ,UTXOS⦈ after
+    decompose (V.UTXO-inductive (a , b , c , d , e , f , g , h , i , j , k , l , m , n , o , p , q , r , t , step)) =
+      (λ {(ix , out)} mem → sound (bytes ix) price (getValue out) (m mem)) ,
+      (a , b , c , d , e , f , g , h , i , j , k , l , n , o , p , q , r , t) , step
+
+    assemble : ∀ {after} → Guard × Rest × env V.⊢ st ⇀⦇ tx ,UTXOS⦈ after →
+      env V.⊢ st ⇀⦇ tx ,UTXO⦈ after
+    assemble (guard , (a , b , c , d , e , f , g , h , i , j , k , l , n , o , p , q , r , t) , step) =
+      V.UTXO-inductive (a , b , c , d , e , f , g , h , i , j , k , l ,
+        (λ {(ix , out)} mem → complete (bytes ix) price (getValue out) (guard mem)) ,
+        n , o , p , q , r , t , step)
+
+module CoinBounds where
+  open import Data.Nat using (pred)
+  minimum : ℕ → ℕ → ℕ
+  minimum b p = (160 + b) * p
+
+  tight : ∀ b p → MinCoinGuard.minCoin b p (Nat._≤ minimum b p)
+  tight b p = N.≤-refl
+
+  below : ∀ b p → 0 Nat.< p → ¬ MinCoinGuard.minCoin b p (Nat._≤ pred (minimum b p))
+  below b (suc p) _ = N.<⇒≱ N.≤-refl
+
+  size-mono : ∀ {a b} p → a Nat.≤ b → minimum a p Nat.≤ minimum b p
+  size-mono p h = N.*-monoˡ-≤ p (N.+-monoʳ-≤ 160 h)
+
+  price-mono : ∀ b {p q} → p Nat.≤ q → minimum b p Nat.≤ minimum b q
+  price-mono b h = N.*-monoʳ-≤ (160 + b) h
+
+  zero-price : ∀ b c → MinCoinGuard.minCoin b 0 (Nat._≤ c)
+  zero-price b c = subst (Nat._≤ c) (sym (N.*-zeroʳ (160 + b))) z≤n
+
+import OutputGuard
+import Data.List as ListOps
+import Data.List.Properties as ListProps
+import Data.List.Membership.Propositional.Properties as Mem
+
+module Outputs (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  open TransactionStructure txs
+  open Equivalence using (to; from)
+  module V = U txs abs
+  module Min = OutputMinimum txs abs
+  module B = OutputGuard
+
+  -- A length-matched zip retains every output, including repetitions.
+  erase : ∀ (is : List ℕ) (xs : List TxOut) → length is ≡ length xs →
+    ListOps.map proj₂ (ListOps.zip is xs) ≡ xs
+  erase [] [] _ = refl
+  erase (i ∷ is) (x ∷ xs) eq = cong (x ∷_) (erase is xs (N.suc-injective eq))
+
+  opaque
+    unfolding V.ixTxOuts
+    unindex : ∀ xs → ListOps.map proj₂ (V.ixTxOuts xs) ≡ xs
+    unindex xs = erase (ListOps.upTo (length xs)) xs (ListProps.length-upTo _)
+
+  forget : ∀ {xs ix out} → (ix , out) ∈ fromList (V.ixTxOuts xs) → out ∈ fromList xs
+  forget {xs} h = to ∈-fromList
+    (subst (λ ys → A.Any (_ ≡_) ys) (unindex xs) (Mem.∈-map⁺ proj₂ (from ∈-fromList h)))
+
+  locate : ∀ {xs out} → out ∈ fromList xs → ∃ λ ix → (ix , out) ∈ fromList (V.ixTxOuts xs)
+  locate {xs} {out} h with Mem.∈-map⁻ proj₂
+    (subst (λ ys → A.Any (out ≡_) ys) (sym (unindex xs)) (from ∈-fromList h))
+  ... | (ix , _) , p , refl = ix , to ∈-fromList p
+
+  module _ (bytes price limit : ℕ) (v : Value) where
+    Enough = MinCoinGuard.minCoin bytes price (Min.Accept bytes price v)
+    Pair = (inject ((160 + bytes) * price) ≤ᵗ v) × size v Nat.≤ limit
+
+    sound : Pair → B.outputSize Enough (size v) limit
+    sound (h , bound) = Min.sound bytes price v h , bound
+
+    complete : B.outputSize Enough (size v) limit → Pair
+    complete (h , bound) = Min.complete bytes price v h , bound
+
+  withoutPair : ∀ {A B C D E F G H I J K L M N O : Set} →
+    (A × B × C × D × E × F × G × H × I × J × K × L × M × N × O →
+     A × B × C × D × E × F × G × H × I × J × K × L × M × N × O) → Set
+  withoutPair {A} {B} {C} {D} {E} {F} {G} {H} {I} {J} {K} {L} {O = O} _ =
+    A × B × C × D × E × F × G × H × I × J × K × L × O
+
+  module _ (env : V.UTxOEnv) (st : V.UTxOState) (tx : Tx) where
+    price = Min.price env st tx
+    bytes = Min.bytes env st tx
+    limit = PParams.maxValSize (V.UTxOEnv.pparams env)
+    xs = V.allOuts (Tx.body tx)
+    Guard = All (λ (ix , out) → B.outputSize (Enough (bytes ix) price limit (getValue out))
+      (size (getValue out)) limit) (fromList (V.ixTxOuts xs))
+    Rest = withoutPair (λ (h : Min.H env st tx) → h)
+
+    decompose : ∀ {after} → env V.⊢ st ⇀⦇ tx ,UTXO⦈ after →
+      Guard × Rest × env V.⊢ st ⇀⦇ tx ,UTXOS⦈ after
+    decompose (V.UTXO-inductive (a , b , c , d , e , f , g , h , i , j , k , l , m , n , o , p , q , r , t , step)) =
+      (λ {(ix , out)} mem → sound (bytes ix) price limit (getValue out) (m mem , n (forget {xs} mem))) ,
+      (a , b , c , d , e , f , g , h , i , j , k , l , o , p , q , r , t) , step
+
+    assemble : ∀ {after} → Guard × Rest × env V.⊢ st ⇀⦇ tx ,UTXOS⦈ after →
+      env V.⊢ st ⇀⦇ tx ,UTXO⦈ after
+    assemble (guard , (a , b , c , d , e , f , g , h , i , j , k , l , o , p , q , r , t) , step) =
+      V.UTXO-inductive (a , b , c , d , e , f , g , h , i , j , k , l ,
+        (λ {(ix , out)} mem → proj₁ (complete (bytes ix) price limit (getValue out) (guard mem))) ,
+        bounded , o , p , q , r , t , step)
+      where
+      bounded : All (λ out → size (getValue out) Nat.≤ limit) (fromList xs)
+      bounded {out} mem with locate {xs} mem
+      ... | ix , found = proj₂ (complete (bytes ix) price limit (getValue out) (guard found))
+
+import PreflightGuard
+
+module Preflight (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  open TransactionStructure txs
+  import Data.Maybe.Relation.Binary.Connected as C
+  module V = U txs abs
+  module I = Membership txs abs
+  module B = PreflightGuard
+
+  network : ∀ {m} {n : Network} → m ~ just n → m ≡ nothing ⊎ m ≡ just n
+  network C.nothing-just = inj₁ refl
+  network (C.just refl) = inj₂ refl
+
+  connected : ∀ {m} {n : Network} → m ≡ nothing ⊎ m ≡ just n → m ~ just n
+  connected (inj₁ refl) = C.nothing-just
+  connected (inj₂ refl) = C.just refl
+
+  module _ (slot : Slot) (lo hi : Maybe Slot) (bytes limit : ℕ)
+           (expected : Network) (declared : Maybe Network) where
+    Triple = V.inInterval slot (lo , hi) × bytes Nat.≤ limit × declared ~ just expected
+    Time = I.B.interval slot lo hi
+    Absent = declared ≡ nothing
+    Matches = declared ≡ just expected
+
+    sound : Triple → B.preflight Time bytes limit Absent Matches
+    sound (t , s , n) = I.sound t , s , network n
+
+    complete : B.preflight Time bytes limit Absent Matches → Triple
+    complete (t , s , n) = I.complete t , s , connected n
+
+  -- Remove just premises 3, 10 and 18 of UTXO.
+  withoutTriple : ∀ {A B C D E F G H I J K L M N O P Q R S : Set} →
+    (A × B × C × D × E × F × G × H × I × J × K × L × M × N × O × P × Q × R × S →
+     A × B × C × D × E × F × G × H × I × J × K × L × M × N × O × P × Q × R × S) → Set
+  withoutTriple {A} {B} {_} {D} {E} {F} {G} {H} {I} {_} {K} {L} {M} {N} {O} {P} {Q} {_} {S} _ =
+    A × B × D × E × F × G × H × I × K × L × M × N × O × P × Q × S
+
+  module _ (env : V.UTxOEnv) (st : V.UTxOState) (tx : Tx) where
+    open Tx tx
+    open TxBody body
+    now = V.UTxOEnv.slot env
+    lo = proj₁ txVldt
+    hi = proj₂ txVldt
+    limit = PParams.maxTxSize (V.UTxOEnv.pparams env)
+    Guard = B.preflight (I.B.interval now lo hi) txsize limit
+      (txNetworkId ≡ nothing) (txNetworkId ≡ just NetworkId)
+    H = proj₁ (V.UTXO-premises {Γ = env} {s = st} {tx = tx})
+    Rest = withoutTriple (λ (h : H) → h)
+
+    decompose : ∀ {after} → env V.⊢ st ⇀⦇ tx ,UTXO⦈ after →
+      Guard × Rest × env V.⊢ st ⇀⦇ tx ,UTXOS⦈ after
+    decompose (V.UTXO-inductive (a , b , c , d , e , f , g , h , i , j , k , l , m , n , o , p , q , r , t , step)) =
+      sound now lo hi txsize limit NetworkId txNetworkId (c , j , r) ,
+      (a , b , d , e , f , g , h , i , k , l , m , n , o , p , q , t) , step
+
+    assemble : ∀ {after} → Guard × Rest × env V.⊢ st ⇀⦇ tx ,UTXOS⦈ after →
+      env V.⊢ st ⇀⦇ tx ,UTXO⦈ after
+    assemble (guard , (a , b , d , e , f , g , h , i , k , l , m , n , o , p , q , t) , step)
+      with complete now lo hi txsize limit NetworkId txNetworkId guard
+    ... | c , j , r = V.UTXO-inductive
+      (a , b , c , d , e , f , g , h , i , j , k , l , m , n , o , p , q , r , t , step)
+
+import TreasuryGuard
+
+module TreasuryMatch (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  open TransactionStructure txs
+  import Data.Maybe.Relation.Binary.Connected as C
+  module V = U txs abs
+  module B = TreasuryGuard
+
+  sound : ∀ {a : Treasury} {m} → m ~ just a → B.treasury a m
+  sound C.nothing-just = inj₁ refl
+  sound (C.just refl) = inj₂ refl
+
+  complete : ∀ {a : Treasury} {m} → B.treasury a m → m ~ just a
+  complete (inj₁ refl) = C.nothing-just
+  complete (inj₂ refl) = C.just refl
+
+  withoutTreasury : ∀ {A B C D E F G H I J K L M N O P Q R S : Set} →
+    (A × B × C × D × E × F × G × H × I × J × K × L × M × N × O × P × Q × R × S →
+     A × B × C × D × E × F × G × H × I × J × K × L × M × N × O × P × Q × R × S) → Set
+  withoutTreasury {A} {B} {C} {D} {E} {F} {G} {H} {I} {J} {K} {L} {M} {N} {O} {P} {Q} {R} _ =
+    A × B × C × D × E × F × G × H × I × J × K × L × M × N × O × P × Q × R
+
+  module _ (env : V.UTxOEnv) (st : V.UTxOState) (tx : Tx) where
+    Guard = B.treasury (V.UTxOEnv.treasury env) (TxBody.currentTreasury (Tx.body tx))
+    H = proj₁ (V.UTXO-premises {Γ = env} {s = st} {tx = tx})
+    Rest = withoutTreasury (λ (h : H) → h)
+
+    decompose : ∀ {after} → env V.⊢ st ⇀⦇ tx ,UTXO⦈ after →
+      Guard × Rest × env V.⊢ st ⇀⦇ tx ,UTXOS⦈ after
+    decompose (V.UTXO-inductive (a , b , c , d , e , f , g , h , i , j , k , l , m , n , o , p , q , r , t , step)) =
+      sound t , (a , b , c , d , e , f , g , h , i , j , k , l , m , n , o , p , q , r) , step
+
+    assemble : ∀ {after} → Guard × Rest × env V.⊢ st ⇀⦇ tx ,UTXOS⦈ after →
+      env V.⊢ st ⇀⦇ tx ,UTXO⦈ after
+    assemble (guard , (a , b , c , d , e , f , g , h , i , j , k , l , m , n , o , p , q , r) , step) =
+      V.UTXO-inductive (a , b , c , d , e , f , g , h , i , j , k , l , m , n , o , p , q , r , complete guard , step)

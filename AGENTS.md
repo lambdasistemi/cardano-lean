@@ -41,7 +41,16 @@ and translator dependencies in the consuming projects.
    `python3 checks/native.py > lean/Native.lean`. Preserve list order and
    repeated occurrences. For the [witness checks](agda/WitnessGuard.agda),
    use `python3 checks/witnesses.py > lean/WitnessGuard.lean`. Subtract
-   references only for coverage. Review the projection of both state and certificate
+   references only for coverage. For the [output minimum](agda/MinCoinGuard.agda),
+   use `python3 checks/mincoin.py > lean/MinCoinGuard.lean`. Keep the indexed
+   size estimate and the value order explicit. Regenerate the
+   [output pair](agda/OutputGuard.agda) with `python3 checks/outputs.py >
+   lean/OutputGuard.lean`. Check the token value size independently.
+   For [preflight](agda/PreflightGuard.agda), use `python3 checks/preflight.py >
+   lean/PreflightGuard.lean`. Keep the omitted network ID distinct from zero.
+   For [treasury](agda/TreasuryGuard.agda), use `python3 checks/treasury.py >
+   lean/TreasuryGuard.lean`. Preserve absence separately from a zero amount.
+   Review the projection of both state and certificate
    inputs, especially missing amounts. Keep the syntax accepted
    by the renderer small enough to review. Prove the corresponding Lean
    equivalence. Include each module in the inventory imports and each public

@@ -1,12 +1,15 @@
 # Cardano ledger rules in Lean
 
-This library formalizes transaction interval membership, all six native
-script constructors, script witnesses, four stake account edits and fee and collateral checks. Slots and
-coin amounts are natural numbers. Interval endpoints are independently optional.
+This library formalizes transaction interval, size, network and treasury checks, all
+six native script constructors, script witnesses, four stake account edits,
+output minimums and size limits, fees and collateral. Slots and coin amounts
+are natural numbers. Interval endpoints are independently optional.
 
 | Rule | True exactly when | Lean theorem |
 | --- | --- | --- |
 | [Slot membership](lean/CardanoInterval.lean) | The slot meets every present bound, inclusive below and exclusive above | `NodeSpec.Payment.interval_iff` |
+| [Transaction preflight](lean/CardanoPreflight.lean) | The slot is in bounds, transaction size fits and any declared network ID matches | `NodeSpec.Preflight.sizeOK_iff`, `networkOK_iff`, `check_iff` |
+| [Current treasury](lean/CardanoTreasury.lean) | The amount is absent or equals the local treasury | `NodeSpec.Treasury.check_iff`, `omitted`, `zero_iff` |
 | [Start lock](lean/CardanoTimelock.lean) | A lower bound exists and is at least the lock | `NodeSpec.Timelock.start_iff` |
 | [Expiry lock](lean/CardanoTimelock.lean) | An upper bound exists and is at most the lock | `NodeSpec.Timelock.expire_iff` |
 | [Native script](lean/CardanoTimelock.lean) | The recursive Boolean evaluator accepts exactly the valid scripts | `NodeSpec.Timelock.eval_iff`, `sig_iff`, `every_iff`, `one_iff`, `threshold_iff`, `count_iff` |
@@ -19,6 +22,8 @@ coin amounts are natural numbers. Interval endpoints are independently optional.
 | [Net collateral](lean/CardanoCollateral.lean) | The input coin equals the return plus the charge and any declared amount matches the charge | `NodeSpec.Collateral.charge_iff` |
 | [Fee and conditional collateral](lean/CardanoFees.lean) | The fee reaches its minimum and a nonempty redeemer map implies the collateral checks | `NodeSpec.Fees.check_iff`, `empty_iff`, `nonempty_iff` |
 | [Linear fee](lean/CardanoFees.lean) | Under the zero-cost conditions below, the paid fee reaches `a * bytes + b` | `NodeSpec.Fees.linear_iff` |
+| [Minimum output coin](lean/CardanoMinCoin.lean) | Under the order law below, the output holds at least `(160 + bytes) * price` coin | `NodeSpec.MinCoin.check_iff`, `coin_iff`, `tight`, `below`, `zero_price`, `minimum_size_mono`, `minimum_price_mono` |
+| [Output checks](lean/CardanoOutputs.lean) | Each ordinary output and any collateral return meets its minimum and fits the value size limit | `NodeSpec.Outputs.check_iff`, `checkAll_iff` |
 
 For the interval [20, 42), a start lock of 20 and an expiry lock of 42
 both pass. Slot 42 itself falls outside the interval. With both endpoints
@@ -35,6 +40,8 @@ The interval can even be empty or reversed.
 | --- | --- | --- |
 | [inInterval](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L403-L407) | `Membership.sound`, `complete` | `Conway.interval` |
 | [evalTSt](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Timelock.lagda.md#L82) | `Locks.start-sound`, `start-complete` | `Conway.start` |
+| [UTXO preflight](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L584-L604) | `Preflight.sound`, `complete`, `decompose`, `assemble` | `Conway.preflight` |
+| [Current treasury premise](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L605) | `TreasuryMatch.sound`, `complete`, `decompose`, `assemble` | `Conway.treasury` |
 | [evalTEx](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Timelock.lagda.md#L83) | `Locks.expire-sound`, `expire-complete` | `Conway.expire` |
 | [evalTimelock](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Timelock.lagda.md#L77-L83) | `Scripts.sound`, `complete` | `Conway.native` |
 | [UTXOW-inductive](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxow.lagda.md#L232-L259) | `Witnesses.sound`, `complete`, `decompose`, `assemble` | `Conway.witnesses` |
@@ -44,6 +51,8 @@ The interval can even be empty or reversed.
 | [collateralCheck](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L436-L445) | `Minimum.minimum-sound`, `minimum-complete` | `Conway.collateral` |
 | [collateralBalance and totalCollateral](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L436-L445) | `Minimum.settlement-sound`, `settlement-complete` | `Conway.settlement` |
 | [UTXO-inductive](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L565-L615) | `Fees.fees-sound`, `fees-complete`, `decompose`, `assemble` | `Conway.fees` |
+| [Indexed output minimum](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L578-L599) | `OutputMinimum.sound`, `complete`, `decompose`, `assemble` | `Conway.minCoin` |
+| [Output minimum and size](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L596-L599) | `Outputs.sound`, `complete`, `unindex`, `decompose`, `assemble` | `Conway.outputSize` |
 | [minfee](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L181-L187) | `Linear.linear-sound`, `linear-complete` | `Conway.linearFee` |
 
 Agda imports the pinned relations directly. In safe mode it proves that
@@ -63,6 +72,41 @@ to conjunctions, preserving the conditional.
 The remaining trust boundary includes the renderers
 and the interpretation of natural numbers, optional values and propositions
 in the two languages. Neither kernel checks the other kernel's proof terms.
+
+## Transaction preflight
+
+`NodeSpec.Preflight.check slot lo hi txsize maxTxSize expected declared`
+combines three [UTXO premises](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L584-L604) for every slot,
+pair of optional endpoints, transaction size, maximum size, expected
+network and optional transaction network ID.
+
+* `Payment.validAt` includes the lower bound and excludes the upper bound.
+  Each absent endpoint removes its own constraint.
+* `sizeOK` compares the supplied [transaction size](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Transaction.lagda.md#L234)
+  with the protocol maximum. Equality passes. The field is independent
+  of the output and value sizes.
+* `networkOK` accepts an absent [transaction network ID](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Transaction.lagda.md#L182)
+  or one equal to the expected network. Use natural labels preserving and
+  reflecting network equality. An explicit zero remains present.
+
+At slot 8 with bounds 8 and 9, size 40 and limit 40, omission passes for
+expected network 1. Declaring 0 fails, as does moving the slot to 9.
+The [Agda test](agda/PreflightGuard.agda) and [renderer](checks/preflight.py)
+preserve the three conditions. Reconstructing UTXO also needs the remaining
+premises, including the output and withdrawal network checks, and the UTXOS
+step. No serialization or error priority is specified.
+
+## Current treasury
+
+For any natural amount in the [UTXO environment](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L89)
+and optional [transaction declaration](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Transaction.lagda.md#L183),
+`NodeSpec.Treasury.check localAmount declared` accepts omission or exact
+equality. With a local amount of 7, both `none` and `some 7` pass and
+`some 0` fails. With a local amount of zero, `some 0` passes as well.
+The [Agda equation](agda/TreasuryGuard.agda) and [renderer](checks/treasury.py)
+keep omission distinct from a declaration. This premise compares supplied
+amounts. It does not derive the treasury balance or validate withdrawals.
+The other UTXO premises and the UTXOS step are required for reconstruction.
 
 ## Native scripts
 
@@ -282,6 +326,55 @@ Lean checks the empty-redeemer decision with this supplied linear minimum.
 The coefficients, transaction size and cost assumptions must come from the
 same ledger context. This result does not compute general script pricing.
 
+## Minimum output coin
+
+For every transaction the ledger [indexes](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L169-L170)
+the [ordinary outputs followed by any collateral return](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L230-L237).
+For each index, supply the result of [serSizeTxOut tx ix](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Abstract.lagda.md#L49)
+as `bytes` and the protocol parameter `coinsPerUTxOByte` as `price`.
+This function of transaction and index is abstract. The proof assumes no
+particular serialization, framing or encoding of the coin amount.
+If changing an amount changes the size, recompute the minimum for that size.
+The separate maximum value size check uses the token algebra's `size`.
+
+The [Agda test](agda/MinCoinGuard.agda) and its [Lean rendering](checks/mincoin.py)
+apply a supplied predicate to the calculated amount. `OutputMinimum.decompose`
+extracts the test at every index from UTXO. Its converse also requires
+the other premises and the UTXOS step. `Enough` compares the injected
+amount with the complete value using the [token algebra](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/TokenAlgebra/Base.lagda.md#L57-L71).
+For the executable `NodeSpec.MinCoin.check bytes price coin`, require
+that for this value and every natural amount `n`, the injected `n` is
+below or equal to the value exactly when `n ≤ coin`. The abstract algebra
+does not impose this order law. `coin_iff` and `OutputMinimum.coin-test`
+take it explicitly.
+
+For all natural sizes and prices, `minimum` is monotone in each argument.
+Equality passes, one coin less fails at positive price, and price zero
+permits zero coin. At 10 bytes and price 2, the minimum is 340. At 11
+bytes the same 340 fails. These bounds concern the supplied size alone.
+
+### Checking the value size as well
+
+`NodeSpec.Outputs.checkAll price maxValSize ordinary collateralReturn`
+checks every ordinary output followed by the optional collateral return.
+For each occurrence provide `Output` fields in this order.
+
+* `bytes` is the serialized output size at that index, excluding overhead.
+* `valueSize` is the token algebra's size of that output's value.
+* `coin` is its coin amount under the order law above.
+
+Keep both size measures independent. With price 2 and limit 3, the output
+`⟨10,3,340⟩` meets both bounds at equality. Changing only 3 to 4 breaks
+the size bound. Changing only 10 to 11 breaks the minimum. An empty list
+passes when the return is absent. A failing return alone causes rejection.
+
+The ledger checks the minimum on indexed entries and value size on plain
+outputs. `Outputs.unindex` proves that erasing indices restores the full
+list, including repeats. `forget` and `locate` transport membership both
+ways. The [paired test](agda/OutputGuard.agda) and its [renderer](checks/outputs.py)
+therefore keep both checks on the same output. Agda still requires every
+other UTXO premise and the UTXOS step for reconstruction.
+
 ## Tracking upstream
 
 The [daily comparison](https://github.com/lambdasistemi/cardano-lean/actions/workflows/upstream.yml)
@@ -301,7 +394,7 @@ The controls change one boundary at a time and require both kernels to reject th
 corresponding proofs after the changed equations compile.
 Use `nix develop` for Lean 4.35.0 and `bash checks/check.sh` while editing.
 
-Import `CardanoInterval`, `CardanoTimelock`, `CardanoWitnesses`, `CardanoStake`, `CardanoCollateral`, `CardanoFees` or
+Import `CardanoTreasury`, `CardanoPreflight`, `CardanoOutputs`, `CardanoMinCoin`, `CardanoInterval`, `CardanoTimelock`, `CardanoWitnesses`, `CardanoStake`, `CardanoCollateral`, `CardanoFees` or
 `Correspondence` from the `cardanoLean` Lake package. Decoding, pool and
 credential DRep delegation, whole transaction
 acceptance and node equivalence are outside the proved scope.

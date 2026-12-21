@@ -15,7 +15,8 @@
     "src-lib-exts/stdlib/Data/List/Relation/Unary/MOf.agda": "3ccaa0940327dfafc1f8811b8925d5674e5a3673c1c86d72d71afd663a064743",
     "src/Ledger/Conway/Specification/Utxow.lagda.md": "02d5acd194157b59ec329dbd3451c8157f1159c80824e6d9e02b681708e9559b",
     "src/Ledger/Conway/Specification/Script/Validation.lagda.md": "4e1630027a88d0cb35ed1eb251f90e93ae77d81bbbe109c26cc0f4201a887801",
-    "src/Ledger/Prelude/Instances.lagda.md": "f8b3af300d41494019b49172d1d1b503d98d7af1bc0e9babd71ffe7204c3fa3d"
+    "src/Ledger/Prelude/Instances.lagda.md": "f8b3af300d41494019b49172d1d1b503d98d7af1bc0e9babd71ffe7204c3fa3d",
+    "src/Ledger/Prelude/Base.lagda.md": "58d4d8824dc9415131994609032ed7dbd3d49aa1f3b5c4f5907377653a1fe47c"
   },
   "rules": {
     "interval": {
@@ -507,6 +508,231 @@
         "CardanoWitnesses NodeSpec.Timelock.authorize_specialization"
       ],
       "review": "For every UTXOW input, validate each needed native script in the witness and reference union. Witness hashes of both phases must equal needed hashes minus reference hashes. Use faithful membership and hash labels, preserve key membership and endpoints and interpret validP1Script as timelock satisfaction. With no references, only native witnesses and coherent tagged hashes, authorize additionally requires every supplied script to be needed. The remaining UTXOW premises and UTXO step stay separate."
+    },
+    "minCoin": {
+      "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+      "line": 597,
+      "declaration": "inject",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 169,
+          "declaration": "ixTxOuts"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 236,
+          "declaration": "allOuts"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 578,
+          "declaration": "overhead"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 580,
+          "declaration": "allIxTxOuts"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 596,
+          "declaration": "∙ ∀[ (ix , out) ∈"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 277,
+          "declaration": "getValue"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Abstract.lagda.md",
+          "line": 49,
+          "declaration": "serSizeTxOut"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/PParams.lagda.md",
+          "line": 195,
+          "declaration": "coinsPerUTxOByte"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/TokenAlgebra/Base.lagda.md",
+          "line": 33,
+          "declaration": "MemoryEstimate"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/TokenAlgebra/Base.lagda.md",
+          "line": 59,
+          "declaration": "inject"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/TokenAlgebra/Base.lagda.md",
+          "line": 62,
+          "declaration": "_≤ᵗ_"
+        }
+      ],
+      "agda": [
+        "OutputMinimum.sound",
+        "OutputMinimum.complete"
+      ],
+      "model": "CardanoMinCoin NodeSpec.MinCoin.check_iff",
+      "bridge": "Correspondence Conway.minCoin",
+      "also": [
+        "CardanoMinCoin NodeSpec.MinCoin.coin_iff",
+        "CardanoMinCoin NodeSpec.MinCoin.tight",
+        "CardanoMinCoin NodeSpec.MinCoin.below",
+        "CardanoMinCoin NodeSpec.MinCoin.zero_price",
+        "CardanoMinCoin NodeSpec.MinCoin.minimum_size_mono",
+        "CardanoMinCoin NodeSpec.MinCoin.minimum_price_mono"
+      ],
+      "review": "For every indexed ordinary output and optional collateral return the injected (160 + serSizeTxOut tx ix) * coinsPerUTxOByte must be below or equal to its full value in the token order. Size is supplied. Under the per-value order equivalence for all injected amounts, coin equality passes, one less fails for positive price, and zero price permits zero. The minimum is monotone in both natural inputs."
+    },
+    "outputSize": {
+      "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+      "line": 599,
+      "declaration": "size",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 170,
+          "declaration": "ixTxOuts"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 236,
+          "declaration": "allOuts"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 579,
+          "declaration": "allTxOuts"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 580,
+          "declaration": "allIxTxOuts"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 597,
+          "declaration": "inject"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 598,
+          "declaration": "∙ ∀[ txout ∈"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/PParams.lagda.md",
+          "line": 177,
+          "declaration": "maxValSize"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/TokenAlgebra/Base.lagda.md",
+          "line": 61,
+          "declaration": "size"
+        }
+      ],
+      "agda": [
+        "Outputs.sound",
+        "Outputs.complete"
+      ],
+      "model": "CardanoOutputs NodeSpec.Outputs.check_iff",
+      "bridge": "Correspondence Conway.outputSize",
+      "also": [
+        "CardanoOutputs NodeSpec.Outputs.checkAll_iff"
+      ],
+      "review": "Each indexed output must pass the injected minimum and its value size must be at most maxValSize. Erasing indices preserves the list of ordinary outputs followed by any collateral return. Use independent serialized output and token value sizes and the minimum coin order law for each output. Equality passes either bound."
+    },
+    "preflight": {
+      "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+      "line": 593,
+      "declaration": "∙ txsize",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 584,
+          "declaration": "∙ inInterval"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 604,
+          "declaration": "∙ txNetworkId"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 182,
+          "declaration": "txNetworkId"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 234,
+          "declaration": "txsize"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/PParams.lagda.md",
+          "line": 173,
+          "declaration": "maxTxSize"
+        },
+        {
+          "file": "src/Ledger/Core/Specification/Epoch.lagda.md",
+          "line": 96,
+          "declaration": "NetworkId"
+        },
+        {
+          "file": "src/Prelude.lagda.md",
+          "line": 99,
+          "declaration": "_~_"
+        }
+      ],
+      "agda": [
+        "Preflight.sound",
+        "Preflight.complete"
+      ],
+      "model": "CardanoPreflight NodeSpec.Preflight.check_iff",
+      "bridge": "Correspondence Conway.preflight",
+      "also": [
+        "CardanoPreflight NodeSpec.Preflight.sizeOK_iff",
+        "CardanoPreflight NodeSpec.Preflight.networkOK_iff"
+      ],
+      "review": "For all UTXO inputs, the slot must meet the inclusive lower and exclusive upper bounds when present. Transaction size may equal the limit. The optional transaction network ID can be absent or equal to the expected network. Preserve network equality and use the transaction size field. Output and withdrawal networks remain separate premises."
+    },
+    "treasury": {
+      "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+      "line": 605,
+      "declaration": "∙ currentTreasury",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 89,
+          "declaration": "treasury"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 183,
+          "declaration": "currentTreasury"
+        },
+        {
+          "file": "src/Ledger/Prelude/Base.lagda.md",
+          "line": 33,
+          "declaration": "Treasury"
+        },
+        {
+          "file": "src/Prelude.lagda.md",
+          "line": 99,
+          "declaration": "_~_"
+        }
+      ],
+      "agda": [
+        "TreasuryMatch.sound",
+        "TreasuryMatch.complete"
+      ],
+      "model": "CardanoTreasury NodeSpec.Treasury.check_iff",
+      "bridge": "Correspondence Conway.treasury",
+      "also": [
+        "CardanoTreasury NodeSpec.Treasury.omitted",
+        "CardanoTreasury NodeSpec.Treasury.zero_iff"
+      ],
+      "review": "For all local treasury amounts the transaction may omit its current treasury. A present amount must equal the local amount. An explicit zero passes exactly at local zero. Other UTXO premises and the UTXOS step remain separate."
     }
   }
 }

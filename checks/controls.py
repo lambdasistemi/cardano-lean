@@ -14,6 +14,10 @@ from coverage import check
 from equations import render
 from fees import render_fees
 from native import render_native
+from treasury import render_treasury
+from preflight import render_preflight
+from outputs import render_outputs
+from mincoin import render_mincoin
 from witnesses import render_witnesses
 from stake import render_stake
 from upstream import report
@@ -58,6 +62,14 @@ def mutation(name, before, after):
         module, generate = "StakeGuards", render_stake
     elif name == "witnesses":
         module, generate = "WitnessGuard", render_witnesses
+    elif name == "minCoin":
+        module, generate = "MinCoinGuard", render_mincoin
+    elif name == "outputSize":
+        module, generate = "OutputGuard", render_outputs
+    elif name == "preflight":
+        module, generate = "PreflightGuard", render_preflight
+    elif name == "treasury":
+        module, generate = "TreasuryGuard", render_treasury
     elif name == "native":
         module, generate = "Native", render_native
     elif name in ("fees", "linearFee"):
@@ -78,7 +90,7 @@ def mutation(name, before, after):
         subprocess.run(["lean", "-o", f"{module}.olean", f"{module}.lean"], cwd=path, env=env, check=True)
         proof = subprocess.run(["lean", "Correspondence.lean"], cwd=path, env=env, text=True,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        reason = "unsolved goals" if stake or name in ("interval", "collateral", "settlement", "fees", "linearFee", "native", "witnesses") else "type mismatch"
+        reason = "unsolved goals" if stake or name in ("interval", "collateral", "settlement", "fees", "linearFee", "native", "witnesses", "minCoin", "outputSize", "preflight", "treasury") else "type mismatch"
         # A syntax/import error or a failure in a different theorem is no evidence.
         source = (path / "Correspondence.lean").read_text().splitlines()
         errors = re.findall(r"Correspondence.lean:(\d+):\d+: error", proof.stdout)
@@ -122,3 +134,8 @@ if __name__ == "__main__":
     mutation("native", "RequireAllOf xs) = every xs", "RequireAllOf xs) = one xs")
     mutation("witnesses", "need (key s)", "refs (key s)")
     mutation("witnesses", "¬ refs k", "¬ need k")
+    mutation("minCoin", "160 + bytes", "159 + bytes")
+    mutation("outputSize", "valueSize ≤ limit", "valueSize < limit")
+    mutation("preflight", "bytes ≤ limit", "bytes < limit")
+    mutation("preflight", "absent ⊎ matching", "matching ⊎ matching")
+    mutation("treasury", "just localAmount", "just 0")

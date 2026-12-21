@@ -7,6 +7,10 @@ python3 checks/collateral.py | diff -u lean/Collateral.lean -
 python3 checks/fees.py | diff -u lean/FeeGuard.lean -
 python3 checks/native.py | diff -u lean/Native.lean -
 python3 checks/witnesses.py | diff -u lean/WitnessGuard.lean -
+python3 checks/mincoin.py | diff -u lean/MinCoinGuard.lean -
+python3 checks/outputs.py | diff -u lean/OutputGuard.lean -
+python3 checks/preflight.py | diff -u lean/PreflightGuard.lean -
+python3 checks/treasury.py | diff -u lean/TreasuryGuard.lean -
 lake build
 lake env lean -DwarningAsError=true lean/Axioms.lean | diff -u checks/axioms.txt -
 export INVENTORY

@@ -1,5 +1,5 @@
 name = "cardanoLean"
-defaultTargets = ["CardanoInterval", "CardanoTimelock", "CardanoStake", "CardanoCollateral", "CardanoFees", "CardanoWitnesses", "Correspondence"]
+defaultTargets = ["CardanoInterval", "CardanoTimelock", "CardanoStake", "CardanoCollateral", "CardanoFees", "CardanoWitnesses", "CardanoMinCoin", "CardanoOutputs", "CardanoPreflight", "CardanoTreasury", "Correspondence"]
 
 [[lean_lib]]
 name = "CardanoInterval"
@@ -51,4 +51,36 @@ srcDir = "lean"
 
 [[lean_lib]]
 name = "WitnessGuard"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "CardanoMinCoin"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "MinCoinGuard"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "CardanoOutputs"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "OutputGuard"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "CardanoPreflight"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "PreflightGuard"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "CardanoTreasury"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "TreasuryGuard"
 srcDir = "lean"

@@ -41,3 +41,22 @@
 'NodeSpec.Timelock.authorize_iff' depends on axioms: [propext, Quot.sound]
 'NodeSpec.Timelock.authorize_specialization' depends on axioms: [propext, Quot.sound]
 'Conway.witnesses' depends on axioms: [propext, Quot.sound]
+'NodeSpec.MinCoin.check_iff' depends on axioms: [propext]
+'NodeSpec.MinCoin.coin_iff' depends on axioms: [propext]
+'NodeSpec.MinCoin.tight' depends on axioms: [propext]
+'NodeSpec.MinCoin.below' depends on axioms: [propext, Quot.sound]
+'NodeSpec.MinCoin.zero_price' depends on axioms: [propext]
+'NodeSpec.MinCoin.minimum_size_mono' does not depend on any axioms
+'NodeSpec.MinCoin.minimum_price_mono' does not depend on any axioms
+'Conway.minCoin' depends on axioms: [propext]
+'NodeSpec.Outputs.check_iff' depends on axioms: [propext]
+'NodeSpec.Outputs.checkAll_iff' depends on axioms: [propext, Quot.sound]
+'Conway.outputSize' depends on axioms: [propext]
+'NodeSpec.Preflight.sizeOK_iff' depends on axioms: [propext]
+'NodeSpec.Preflight.networkOK_iff' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Preflight.check_iff' depends on axioms: [propext, Quot.sound]
+'Conway.preflight' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Treasury.check_iff' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Treasury.omitted' does not depend on any axioms
+'NodeSpec.Treasury.zero_iff' depends on axioms: [propext, Quot.sound]
+'Conway.treasury' depends on axioms: [propext, Quot.sound]
