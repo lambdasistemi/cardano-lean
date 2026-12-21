@@ -32,7 +32,10 @@ and translator dependencies in the consuming projects.
    semantics of the diff and the shared interpretation of types.
 3. Prove each direction against the imported relation in safe Agda. Edit
    [the equations](agda/Bounds.agda) at their source. Regenerate with
-   `python3 checks/equations.py > lean/Bounds.lean`. Keep the syntax accepted
+   `python3 checks/equations.py > lean/Bounds.lean`. For [stake
+   guards](agda/StakeGuards.agda), use `python3 checks/stake.py >
+   lean/StakeGuards.lean`. Review the projection of both state and certificate
+   inputs, especially missing amounts. Keep the syntax accepted
    by the renderer small enough to review. Prove the corresponding Lean
    equivalence. Include each module in the inventory imports and each public
    theorem in the map and axiom checks.

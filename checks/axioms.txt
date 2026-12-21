@@ -4,3 +4,10 @@
 'Conway.interval' depends on axioms: [propext]
 'Conway.start' does not depend on any axioms
 'Conway.expire' does not depend on any axioms
+'NodeSpec.Stake.register_iff' depends on axioms: [propext]
+'NodeSpec.Stake.retire_iff' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Stake.edit_price' depends on axioms: [propext]
+'Conway.registration' depends on axioms: [propext]
+'Conway.registration_image' depends on axioms: [propext]
+'Conway.explicit_agreement' depends on axioms: [propext]
+'Conway.retirement' depends on axioms: [propext, Quot.sound]

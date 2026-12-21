@@ -24,17 +24,19 @@ def check(pin, ledger, inventory):
     expected = []
     for name, rule in pin["rules"].items():
         require(rule["file"] in pin["files"] and rule["review"].strip(), name)
-        lines = (ledger / rule["file"]).read_text().splitlines()
-        require(lines[rule["line"] - 1].strip().startswith(rule["declaration"] + " "),
-                f"stale source anchor: {name}")
+        for anchor in [rule, *rule.get("related", [])]:
+            require(anchor["file"] in pin["files"], name)
+            lines = (ledger / anchor["file"]).read_text().splitlines()
+            require(lines[anchor["line"] - 1].strip().startswith(anchor["declaration"] + " "),
+                    f"stale source anchor: {name}")
         require(len(set(rule["agda"])) == 2, f"need both directions: {name}")
         for theorem in rule["agda"]:
             module, lemma = theorem.split(".")
             body = evidence.split(f"module {module} ", 1)[1].split("\nmodule ", 1)[0]
-            signature = re.search(rf"^  {re.escape(lemma)} : (.+)$", body, re.M)
+            signature = re.search(rf"^ +{re.escape(lemma)} : (.+)$", body, re.M)
             require(signature and f"B.{name} " in signature[1], f"missing {theorem}")
         require(rule["bridge"] == f"Correspondence Conway.{name}", name)
-        expected.extend([rule["model"], rule["bridge"]])
+        expected.extend([rule["model"], rule["bridge"], *rule.get("also", [])])
     require(sorted(expected) == sorted(inventory), "Lean declarations differ from the rule map")
     axioms = re.findall(r"^#print axioms (\S+)$", Path("lean/Axioms.lean").read_text(), re.M)
     require(sorted(axioms) == sorted(x.split()[1] for x in expected), "axiom inventory mismatch")

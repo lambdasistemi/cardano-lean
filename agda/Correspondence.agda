@@ -65,3 +65,51 @@ module Locks (cs : CryptoStructure) (es : EpochStructure) where
   expire-complete : ∀ {k s l r} → B.expire s l r → evalTimelock k (l , r) (RequireTimeExpire s)
   expire-complete {r = just _} p = evalTEx (M.just p)
   expire-complete {r = nothing} ()
+
+import Ledger.Conway.Specification.Certs as Certs
+import StakeGuards
+
+module Stake (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  open TransactionStructure txs
+  open Certs govStructure
+  module B = StakeGuards
+  module V = U txs abs
+  open DelegEnv
+  open DState
+
+  -- Quantify over all environments and pre-states. No freshness assumption.
+  module _ (env : DelegEnv) (st : DState) (c : Credential) (d : Coin) where
+    Fresh = c ∉ dom (rewards st)
+    Price = PParams.keyDeposit (pparams env)
+    Register = ∃ λ after → env ⊢ st ⇀⦇ reg c d ,DELEG⦈ after
+
+    reg-sound : Register → B.registration Fresh Price d
+    reg-sound (_ , DELEG-reg p) = p
+
+    reg-complete : B.registration Fresh Price d → Register
+    reg-complete p = -, DELEG-reg p
+
+    -- The transition sets zero rewards and preserves both delegation maps.
+    reg-state : ∀ {after} → env ⊢ st ⇀⦇ reg c d ,DELEG⦈ after →
+      after ≡ ⟦ voteDelegs st , stakeDelegs st , rewards st ∪ˡ ❴ c , 0 ❵ ⟧ᵈ
+    reg-state (DELEG-reg _) = refl
+
+    reg-price : V.certDeposit (reg c d) (pparams env) ≡ ❴ CredentialDeposit c , Price ❵
+    reg-price = refl
+
+    -- DELEG checks the rewards. The explicit refund check lives in UTXO.
+    module _ (deps : Deposits) where
+      Empty = (c , 0) ∈ rewards st
+      Recorded = (CredentialDeposit c , d) ∈ deps
+      Remove = (∃ λ after → env ⊢ st ⇀⦇ dereg c (just d) ,DELEG⦈ after) ×
+               V.ValidCertDeposits (pparams env) deps (dereg c (just d) ∷ [])
+
+      retire-state : ∀ {after} → env ⊢ st ⇀⦇ dereg c (just d) ,DELEG⦈ after →
+        after ≡ ⟦ voteDelegs st ∣ ❴ c ❵ ᶜ , stakeDelegs st ∣ ❴ c ❵ ᶜ , rewards st ∣ ❴ c ❵ ᶜ ⟧ᵈ
+      retire-state (DELEG-dereg _) = refl
+
+      retire-sound : Remove → B.retirement Empty Recorded
+      retire-sound ((_ , DELEG-dereg p) , V.dereg q (inj₂ refl) _) = p , q
+
+      retire-complete : B.retirement Empty Recorded → Remove
+      retire-complete (p , q) = (-, DELEG-dereg p) , V.dereg q (inj₂ refl) V.[]

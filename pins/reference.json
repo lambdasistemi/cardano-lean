@@ -9,6 +9,16 @@
     "revision": "0372ead6df89a7bf52eb8fc4ea9f6633366f91c7",
     "unit": "cardano-ledger-allegra/1.10.1.0/lib",
     "archiveSha256": "3177a52fce4634db6b3bb30d45e2b8bb48253a781e8dfa0dd9419877bad6dc7c",
-    "moduleSha256": "81638ff100ca4eae5954f33468a4fecd36e9a1aafb56d2077acc1f14419da2a2"
+    "moduleSha256": "81638ff100ca4eae5954f33468a4fecd36e9a1aafb56d2077acc1f14419da2a2",
+    "stakeFiles": {
+      "Deleg.hs": {
+        "path": "eras/conway/impl/src/Cardano/Ledger/Conway/Rules/Deleg.hs",
+        "sha256": "e30afd52d14608c2d3f7e768b5799c27c8e30c9c5ae2f9916be58d89725a8cf5"
+      },
+      "SpecTranslateDeleg.hs": {
+        "path": "libs/cardano-ledger-conformance/src/Test/Cardano/Ledger/Conformance/SpecTranslate/Conway/Deleg.hs",
+        "sha256": "d009731856716fe0f39895f53c7c50ee51ad016560407227bae3a586f41cd3da"
+      }
+    }
   }
 }

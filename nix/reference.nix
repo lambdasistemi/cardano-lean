@@ -17,11 +17,17 @@ let
     url = "${raw}/cardano-ledger/${ledger.revision}/eras/allegra/impl/${path}";
     sha256 = ledger.moduleSha256;
   };
+  stakeFiles = builtins.mapAttrs (_: file: pkgs.fetchurl {
+    url = "${raw}/cardano-ledger/${ledger.revision}/${file.path}";
+    inherit (file) sha256;
+  }) ledger.stakeFiles;
 in pkgs.runCommand "cardano-reference-sources" {
   nativeBuildInputs = [ pkgs.gnutar pkgs.gzip pkgs.diffutils ];
 } ''
   mkdir "$out"
   cp ${project} "$out/cabal.project"
   tar -xOzf ${archive} ${package}/${path} > "$out/Scripts.hs"
+  cp ${stakeFiles."Deleg.hs"} "$out/Deleg.hs"
+  cp ${stakeFiles."SpecTranslateDeleg.hs"} "$out/SpecTranslateDeleg.hs"
   cmp ${scripts} "$out/Scripts.hs"
 ''

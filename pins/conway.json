@@ -3,14 +3,18 @@
   "files": {
     "src/Ledger/Core/Specification/Epoch.lagda.md": "3f9f75bb9d4d452f2e67e69b79f295e52b790304f4090d65544efc05a737b6d4",
     "src/Ledger/Conway/Specification/Utxo.lagda.md": "839bee5582f52cc022ece488d167ac415124ea23d59870f0b77154d61d2c0cef",
-    "src/Ledger/Conway/Specification/Script/Timelock.lagda.md": "bc165b5565156a3f186bd8fe6d1a42975e3860fd60caf46ebc36ece3f5eab8f8"
+    "src/Ledger/Conway/Specification/Script/Timelock.lagda.md": "bc165b5565156a3f186bd8fe6d1a42975e3860fd60caf46ebc36ece3f5eab8f8",
+    "src/Ledger/Conway/Specification/Certs.lagda.md": "96b1588197df044efa6daf74dc45bec11db4d1bcfc594f07f009e8775d3a8bb2"
   },
   "rules": {
     "interval": {
       "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
       "line": 403,
       "declaration": "data inInterval",
-      "agda": ["Membership.sound", "Membership.complete"],
+      "agda": [
+        "Membership.sound",
+        "Membership.complete"
+      ],
       "model": "CardanoInterval NodeSpec.Payment.interval_iff",
       "bridge": "Correspondence Conway.interval",
       "review": "For every slot, test each present endpoint. Equality passes below and fails above. Two absent bounds always pass."
@@ -19,7 +23,10 @@
       "file": "src/Ledger/Conway/Specification/Script/Timelock.lagda.md",
       "line": 82,
       "declaration": "evalTSt",
-      "agda": ["Locks.start-sound", "Locks.start-complete"],
+      "agda": [
+        "Locks.start-sound",
+        "Locks.start-complete"
+      ],
       "model": "CardanoTimelock NodeSpec.Timelock.start_iff",
       "bridge": "Correspondence Conway.start",
       "review": "For every start lock, the lower endpoint must exist. Equality passes. The upper endpoint and keys are immaterial."
@@ -28,10 +35,58 @@
       "file": "src/Ledger/Conway/Specification/Script/Timelock.lagda.md",
       "line": 83,
       "declaration": "evalTEx",
-      "agda": ["Locks.expire-sound", "Locks.expire-complete"],
+      "agda": [
+        "Locks.expire-sound",
+        "Locks.expire-complete"
+      ],
       "model": "CardanoTimelock NodeSpec.Timelock.expire_iff",
       "bridge": "Correspondence Conway.expire",
       "review": "For every expiry lock, the upper endpoint must exist. Equality passes. The lower endpoint and keys are immaterial."
+    },
+    "registration": {
+      "file": "src/Ledger/Conway/Specification/Certs.lagda.md",
+      "line": 461,
+      "declaration": "DELEG-reg",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 244,
+          "declaration": "certDeposit (reg c _)"
+        }
+      ],
+      "agda": [
+        "Stake.reg-sound",
+        "Stake.reg-complete"
+      ],
+      "model": "CardanoStake NodeSpec.Stake.register_iff",
+      "bridge": "Correspondence Conway.registration",
+      "also": [
+        "Correspondence Conway.registration_image",
+        "Correspondence Conway.explicit_agreement"
+      ],
+      "review": "Fresh credential and either protocol price or zero. Explicit registration requires exact price. Agreement fails precisely for a fresh credential, zero amount and nonzero price. Preserve both delegation maps."
+    },
+    "retirement": {
+      "file": "src/Ledger/Conway/Specification/Certs.lagda.md",
+      "line": 456,
+      "declaration": "DELEG-dereg",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 284,
+          "declaration": "dereg"
+        }
+      ],
+      "agda": [
+        "Stake.retire-sound",
+        "Stake.retire-complete"
+      ],
+      "model": "CardanoStake NodeSpec.Stake.retire_iff",
+      "bridge": "Correspondence Conway.retirement",
+      "also": [
+        "CardanoStake NodeSpec.Stake.edit_price"
+      ],
+      "review": "Require a zero reward entry and the exact recorded deposit for a singleton explicit refund. Both maps project the same account. Today's price is irrelevant."
     }
   }
 }

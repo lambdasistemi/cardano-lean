@@ -54,10 +54,10 @@ def report(pin, local, rev, remote):
         return 0
     print(f"\nSemantic review required for {len(changed)} changed path(s). The pin stays fixed.")
     for name, row in pin["rules"].items():
-        if row["file"] in changed:
+        if any(a["file"] in changed for a in [row, *row.get("related", [])]):
             print(f"\n- {name} · `{row['model']}` · `{row['bridge']}`")
     if changed - {r["file"] for r in pin["rules"].values()}:
-        print("\nCheck all three rules for indirect changes in imports or build inputs.")
+        print("\nCheck all rules for indirect changes in imports or build inputs.")
     return 1
 
 

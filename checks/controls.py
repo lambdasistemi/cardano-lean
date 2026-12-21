@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 
 from coverage import check
 from equations import render
+from stake import render_stake
 from upstream import report
 
 
@@ -48,19 +49,21 @@ def tracking():
 
 
 def mutation(name, before, after):
-    original = Path("agda/Bounds.agda").read_text()
+    stake = name in ("registration", "retirement")
+    module, generate = ("StakeGuards", render_stake) if stake else ("Bounds", render)
+    original = Path(f"agda/{module}.agda").read_text()
     if original.count(before) != 1:
         raise ValueError(f"stale control: {name}")
     changed = original.replace(before, after)
     with TemporaryDirectory() as temp:
         path = Path(temp)
-        (path / "Bounds.lean").write_text(render(changed))
+        (path / f"{module}.lean").write_text(generate(changed))
         (path / "Correspondence.lean").write_bytes(Path("lean/Correspondence.lean").read_bytes())
         env = dict(os.environ, LEAN_PATH=temp + os.pathsep + os.environ["LEAN_PATH"])
-        subprocess.run(["lean", "-o", "Bounds.olean", "Bounds.lean"], cwd=path, env=env, check=True)
+        subprocess.run(["lean", "-o", f"{module}.olean", f"{module}.lean"], cwd=path, env=env, check=True)
         proof = subprocess.run(["lean", "Correspondence.lean"], cwd=path, env=env, text=True,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        reason = "unsolved goals" if name == "interval" else "type mismatch"
+        reason = "unsolved goals" if stake or name == "interval" else "type mismatch"
         # A syntax/import error or a failure in a different theorem is no evidence.
         source = (path / "Correspondence.lean").read_text().splitlines()
         errors = re.findall(r"Correspondence.lean:(\d+):\d+: error", proof.stdout)
@@ -71,13 +74,18 @@ def mutation(name, before, after):
                 not errors or any(theorem(line) != name for line in errors)):
             raise RuntimeError(f"{name} control did not fail as expected\n{proof.stdout}")
         (path / "agda").mkdir()
-        (path / "agda/Bounds.agda").write_text(changed)
-        (path / "agda/Correspondence.agda").write_bytes(Path("agda/Correspondence.agda").read_bytes())
+        for file in Path("agda").glob("*.agda"):
+            (path / file).write_text(changed if file.stem == module else file.read_text())
         agda = subprocess.run(["check-conway"], cwd=path, text=True,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        if (agda.returncode == 0 or f"B.{name} " not in agda.stdout or
-                not re.search(r"Correspondence.agda:.*error: \[(UnequalTerms|MismatchedProjectionsError)\]",
-                              agda.stdout)):
+        # Agda can reduce the guard in its diagnostic. Check the proof location.
+        failure = re.search(r"Correspondence[.]agda:(\d+)[.].*error: "
+                            r"\[(UnequalTerms|MismatchedProjectionsError)\]", agda.stdout)
+        lemma = json.loads(Path("pins/conway.json").read_text())["rules"][name]["agda"][0]
+        clause = lemma.split(".")[1]
+        proof_lines = Path("agda/Correspondence.agda").read_text().splitlines()
+        if (agda.returncode == 0 or not failure or
+                not proof_lines[int(failure[1]) - 1].strip().startswith(clause + " ")):
             raise RuntimeError(f"unexpected Agda result for {name}\n{agda.stdout}")
         print(f"Lean and Agda rejected changed {name} equations")
 
@@ -88,3 +96,5 @@ if __name__ == "__main__":
     mutation("start", "s ≤ l", "l ≤ s")
     mutation("expire", "expire s _ (some r) = r ≤ s\nexpire s _ none = False",
              "expire s (some l) _ = l ≤ s\nexpire s none _ = False")
+    mutation("registration", "d ≡ 0", "d ≡ p")
+    mutation("retirement", "empty × recorded", "empty ⊎ recorded")
