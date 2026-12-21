@@ -1,3 +1,5 @@
+import CardanoCollateral
+import Collateral
 import CardanoStake
 import StakeGuards
 import Bounds
@@ -76,5 +78,25 @@ theorem retirement (p d : Nat) (a : Option Account) :
       (∃ x, a = some x ∧ d = x.deposit) ↔ edit p a (.retire d) = some none := by
   rw [retire_iff]
   cases a <;> simp [StakeGuards.retirement]
+
+-- A single untagged DELEG amount represents two actions. The pre-state
+-- distinguishes them even when the protocol price is zero.
+theorem delegation (p d : Nat) (a : Option Account) (v : Vote) :
+    StakeGuards.delegation (a = none) (∃ old, a = some old) p d ↔
+      (d = 0 ∧ edit p a (.delegate v) =
+        some (a.map fun old => {old with vote := some v})) ∨
+      edit p a (.joinVote d v) = some (some ⟨p, 0, some v⟩) := by
+  rw [delegate_iff, join_vote_iff]
+  cases a <;> simp [StakeGuards.delegation]
+
+theorem collateral (fee percent charge : Nat) :
+    NodeSpec.Collateral.minimumCharge fee percent ≤ charge ↔
+      collateralBound fee percent charge := by
+  simp [NodeSpec.Collateral.minimum_iff, collateralBound]
+
+theorem settlement (inputs : Nat) (returned declared : Option Nat) (charge : Nat) :
+    NodeSpec.Collateral.validCharge inputs returned declared charge ↔
+      settlementGuard inputs (returned.getD 0) charge declared := by
+  simp [NodeSpec.Collateral.charge_iff, settlementGuard]
 
 end Conway

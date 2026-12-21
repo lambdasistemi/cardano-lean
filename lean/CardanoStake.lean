@@ -30,6 +30,14 @@ theorem register_iff : edit p a (.register d) = some x ↔
     a = none ∧ d = p ∧ x = some ⟨p,0,none⟩ := by
   cases a <;> simp [edit, eq_comm (a := x)]
 
+theorem delegate_iff {v : Vote} : edit p a (.delegate v) = some x ↔
+    ∃ old, a = some old ∧ x = some {old with vote := some v} := by
+  cases a <;> simp [edit, eq_comm (a := x)]
+
+theorem join_vote_iff {v : Vote} : edit p a (.joinVote d v) = some x ↔
+    a = none ∧ d = p ∧ x = some ⟨p,0,some v⟩ := by
+  cases a <;> simp [edit, eq_comm (a := x)]
+
 theorem retire_iff : edit p a (.retire d) = some x ↔
     ∃ old, a = some old ∧ old.rewards = 0 ∧ d = old.deposit ∧ x = none := by
   cases a <;> simp [edit, eq_comm (a := x), and_assoc]

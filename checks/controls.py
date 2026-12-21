@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
+from collateral import render_collateral
 from coverage import check
 from equations import render
 from stake import render_stake
@@ -49,8 +50,13 @@ def tracking():
 
 
 def mutation(name, before, after):
-    stake = name in ("registration", "retirement")
-    module, generate = ("StakeGuards", render_stake) if stake else ("Bounds", render)
+    stake = name in ("registration", "retirement", "delegation")
+    if stake:
+        module, generate = "StakeGuards", render_stake
+    elif name in ("collateral", "settlement"):
+        module, generate = "Collateral", render_collateral
+    else:
+        module, generate = "Bounds", render
     original = Path(f"agda/{module}.agda").read_text()
     if original.count(before) != 1:
         raise ValueError(f"stale control: {name}")
@@ -63,7 +69,7 @@ def mutation(name, before, after):
         subprocess.run(["lean", "-o", f"{module}.olean", f"{module}.lean"], cwd=path, env=env, check=True)
         proof = subprocess.run(["lean", "Correspondence.lean"], cwd=path, env=env, text=True,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        reason = "unsolved goals" if stake or name == "interval" else "type mismatch"
+        reason = "unsolved goals" if stake or name in ("interval", "collateral", "settlement") else "type mismatch"
         # A syntax/import error or a failure in a different theorem is no evidence.
         source = (path / "Correspondence.lean").read_text().splitlines()
         errors = re.findall(r"Correspondence.lean:(\d+):\d+: error", proof.stdout)
@@ -96,5 +102,8 @@ if __name__ == "__main__":
     mutation("start", "s ≤ l", "l ≤ s")
     mutation("expire", "expire s _ (some r) = r ≤ s\nexpire s _ none = False",
              "expire s (some l) _ = l ≤ s\nexpire s none _ = False")
-    mutation("registration", "d ≡ 0", "d ≡ p")
+    mutation("registration", "⊎ d ≡ 0", "⊎ d ≡ p")
     mutation("retirement", "empty × recorded", "empty ⊎ recorded")
+    mutation("delegation", "present → d ≡ 0", "present → d ≡ p")
+    mutation("collateral", "charge * 100", "charge * 99")
+    mutation("settlement", "declared ≡ just charge", "declared ≡ just refund")

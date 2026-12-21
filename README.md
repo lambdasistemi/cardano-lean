@@ -1,8 +1,8 @@
 # Cardano ledger rules in Lean
 
 This library formalizes transaction interval membership, native-script time
-conditions and two stake account edits. Slots and coin amounts are natural
-numbers. Interval endpoints are independently optional.
+conditions, four stake account edits and collateral accounting. Slots and
+coin amounts are natural numbers. Interval endpoints are independently optional.
 
 | Rule | True exactly when | Lean theorem |
 | --- | --- | --- |
@@ -11,6 +11,10 @@ numbers. Interval endpoints are independently optional.
 | [Expiry lock](lean/CardanoTimelock.lean) | An upper bound exists and is at most the lock | `NodeSpec.Timelock.expire_iff` |
 | [Explicit stake registration](lean/CardanoStake.lean) | The credential is absent and the offered deposit equals the price | `NodeSpec.Stake.register_iff` |
 | [Explicit stake deregistration](lean/CardanoStake.lean) | The account exists, rewards are zero and the refund equals its recorded deposit | `NodeSpec.Stake.retire_iff`, `edit_price` |
+| [Special vote](lean/CardanoStake.lean) | The account exists | `NodeSpec.Stake.delegate_iff` |
+| [Registration with special vote](lean/CardanoStake.lean) | The credential is absent and the amount equals the price | `NodeSpec.Stake.join_vote_iff` |
+| [Collateral minimum](lean/CardanoCollateral.lean) | The charge covers the fee percentage rounded up to whole lovelace | `NodeSpec.Collateral.minimum_iff`, `minimum_tight` |
+| [Net collateral](lean/CardanoCollateral.lean) | The input coin equals the return plus the charge and any declared amount matches the charge | `NodeSpec.Collateral.charge_iff` |
 
 For the interval [20, 42), a start lock of 20 and an expiry lock of 42
 both pass. Slot 42 itself falls outside the interval. With both endpoints
@@ -30,17 +34,23 @@ The interval can even be empty or reversed.
 | [evalTEx](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Script/Timelock.lagda.md#L83) | `Locks.expire-sound`, `expire-complete` | `Conway.expire` |
 | [DELEG-reg](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Certs.lagda.md#L461-L465) | `Stake.reg-sound`, `reg-complete` | `Conway.registration`, `registration_image`, `explicit_agreement` |
 | [DELEG-dereg](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Certs.lagda.md#L456-L459) and [ValidCertDeposits](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L284-L288) | `Stake.retire-sound`, `retire-complete` | `Conway.retirement` |
+| [DELEG-delegate](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Certs.lagda.md#L447-L454) | `Stake.delegate-sound`, `delegate-complete` | `Conway.delegation` |
+| [collateralCheck](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L436-L445) | `Minimum.minimum-sound`, `minimum-complete` | `Conway.collateral` |
+| [collateralBalance and totalCollateral](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L436-L445) | `Minimum.settlement-sound`, `settlement-complete` | `Conway.settlement` |
 
 Agda imports the pinned relations directly. In safe mode it proves that
-each relation holds exactly when its [bounds equation](agda/Bounds.agda) or
-[stake guard](agda/StakeGuards.agda) holds. It also checks that the [natural slot instance](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Core/Specification/Epoch.lagda.md#L111-L115)
+both directions for the [bounds](agda/Bounds.agda), [stake guards](agda/StakeGuards.agda)
+and [collateral equations](agda/Collateral.agda) with its other premises. It also checks that the [natural slot instance](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Core/Specification/Epoch.lagda.md#L111-L115)
 uses the standard natural-number comparisons. Keys are arbitrary and unused in
 both time cases.
 
 A [small renderer](checks/equations.py) copies the eight right-hand sides
 verbatim into [Lean equations](lean/Bounds.lean). The [stake renderer](checks/stake.py)
-maps Agda product, sum and equality to conjunction, disjunction and equality
-in [Lean](lean/StakeGuards.lean). The remaining trust boundary is the renderer
+maps Agda products and sums to conjunction and disjunction in
+[Lean](lean/StakeGuards.lean), preserving implication and equality.
+The [collateral renderer](checks/collateral.py) copies the inequality verbatim
+and translates the optional declaration and coin equation.
+The remaining trust boundary includes the renderers
 and the interpretation of natural numbers, optional values and propositions
 in the two languages. Neither kernel checks the other kernel's proof terms.
 
@@ -49,9 +59,9 @@ in the two languages. Neither kernel checks the other kernel's proof terms.
 For one credential, read the effective state just before its certificate.
 A missing rewards entry represents an absent account. For an existing account
 the rewards and credential deposit maps must describe the same account.
-We assume an absent credential has no stale delegations. Agda checks the
-post-state of the maps. Lean keeps the deposit, rewards and optional special
-DRep vote. Pool bindings, credential identifiers and pointers are projected out.
+We assume an absent credential has no deposit entry or stale delegations.
+Agda checks the post-state of the maps. Lean keeps the deposit, rewards
+and optional special DRep vote. Pool bindings, credential identifiers and pointers are projected out.
 Outer `none` means rejection, `some none` means successful removal.
 
 **A missing amount and an explicit zero differ.** With price 2, registering
@@ -69,8 +79,65 @@ an account with zero rewards and deposit 2 can still be removed for 2.
 Agda checks the reward entry in DELEG and the refund separately in
 `ValidCertDeposits` for a singleton explicit deregistration. Lean proves
 independence from the current price for every account and refund.
+
+**Special votes depend on the pre-state.** For either Abstain or NoConfidence,
+use a present vote target and an absent pool target. Both votes are allowed
+even with no registered DReps. The Agda certificate carries a single coin
+amount. For a registered credential it must be zero. This projects to
+`delegate`, which takes no amount and replaces the vote while keeping the
+recorded deposit and rewards, including positive rewards. For a fresh
+credential the amount must equal the price. This projects to `joinVote`,
+which records that price and starts rewards at zero. Both keep pool bindings.
+The [singleton deposit update](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L356-L363)
+adds the certificate amount at the credential key. Agda proves the resulting
+entry in `Stake.deposit-written`, including insertion at price zero.
+
+At price zero the same Agda amount admits both pre-states. An absent account
+still rejects `delegate` and an existing account with zero rewards still
+rejects `joinVote 0`. At price 2 a fresh account rejects `joinVote 0`.
+An old credential DRep vote can be forgotten in the projection because the
+new vote overwrites it.
+
 These results concern one certificate at a time. They exclude transaction
 sequencing, error priority, witnesses and rollback.
+
+## Collateral minimum
+
+For any natural fee and percentage, `minimumCharge` computes
+`(fee * percent + 99) / 100` using natural division. At 150%, a fee of 2
+requires 3 lovelace and a fee of 3 requires 5. A zero fee or percentage
+gives zero. Lean proves that every charge at or above the minimum satisfies
+the inequality and every smaller charge fails. The tight bound is
+`fee * percent ≤ minimumCharge fee percent * 100 < fee * percent + 100`.
+
+Agda takes the [net charge](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L194-L211)
+from the transaction body and UTxO. It keeps the key-address, balance,
+total-collateral and nonempty-input conditions alongside the inequality.
+The Lean arithmetic result alone establishes none of these conditions.
+
+### Net charge and optional declaration
+
+For every transaction body and UTxO, take the coin balance of the UTxO
+restricted to the collateral input keys. The [return](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L175-L211)
+is either an empty map or one output at the transaction ID and the index
+immediately after the ordinary outputs. Agda proves the corresponding
+coin amounts are zero and the output's coin value. The charge is the input
+coin minus the returned coin, with natural subtraction truncated at zero.
+
+Full balance requires equality of the input **value** and the returned
+**value** plus the injected coin charge. Agda derives coin conservation
+from that equation and retains the full equation in both directions.
+Lean's `validCharge` checks the coin projection only. For example, an
+input of 7 and return of 8 give a truncated difference of zero but fail
+coin conservation. Equal coin balances alone cannot establish that every
+native token was returned.
+
+The [optional declaration](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Prelude.lagda.md#L95-L99)
+may be absent. When present it must equal the charge. With input 7 and
+return 2, omission and an explicit 5 both pass this test. An explicit zero
+fails. Returning all 7 makes an explicit zero valid. These statements
+concern the balance and declaration premises. Input availability, the
+other collateral checks and transaction acceptance remain separate.
 
 ## Tracking upstream
 
@@ -91,10 +158,10 @@ The controls change one boundary at a time and require both kernels to reject th
 corresponding proofs after the changed equations compile.
 Use `nix develop` for Lean 4.35.0 and `bash checks/check.sh` while editing.
 
-Import `CardanoInterval`, `CardanoTimelock`, `CardanoStake` or
-`Correspondence` from the `cardanoLean` Lake package. The other script and
-stake action constructors provide context. Decoding, delegation, whole
-transaction acceptance and node equivalence are outside the proved scope.
+Import `CardanoInterval`, `CardanoTimelock`, `CardanoStake`, `CardanoCollateral` or
+`Correspondence` from the `cardanoLean` Lake package. Other script constructors provide
+context. Decoding, pool and credential DRep delegation, whole transaction
+acceptance and node equivalence are outside the proved scope.
 
 ## Haskell reference
 

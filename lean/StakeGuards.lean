@@ -7,4 +7,7 @@ def registration (fresh : Prop) (p d : Nat) : Prop :=
 def retirement (empty recorded : Prop) : Prop :=
   empty ∧ recorded
 
+def delegation (fresh present : Prop) (p d : Nat) : Prop :=
+  (fresh → d = p) ∧ (present → d = 0)
+
 end Conway.StakeGuards

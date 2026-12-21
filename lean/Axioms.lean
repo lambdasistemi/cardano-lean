@@ -15,3 +15,11 @@ import Correspondence
 #print axioms Conway.registration_image
 #print axioms Conway.explicit_agreement
 #print axioms Conway.retirement
+#print axioms NodeSpec.Stake.delegate_iff
+#print axioms NodeSpec.Stake.join_vote_iff
+#print axioms Conway.delegation
+#print axioms NodeSpec.Collateral.minimum_iff
+#print axioms Conway.collateral
+#print axioms NodeSpec.Collateral.minimum_tight
+#print axioms NodeSpec.Collateral.charge_iff
+#print axioms Conway.settlement

@@ -4,7 +4,10 @@
     "src/Ledger/Core/Specification/Epoch.lagda.md": "3f9f75bb9d4d452f2e67e69b79f295e52b790304f4090d65544efc05a737b6d4",
     "src/Ledger/Conway/Specification/Utxo.lagda.md": "839bee5582f52cc022ece488d167ac415124ea23d59870f0b77154d61d2c0cef",
     "src/Ledger/Conway/Specification/Script/Timelock.lagda.md": "bc165b5565156a3f186bd8fe6d1a42975e3860fd60caf46ebc36ece3f5eab8f8",
-    "src/Ledger/Conway/Specification/Certs.lagda.md": "96b1588197df044efa6daf74dc45bec11db4d1bcfc594f07f009e8775d3a8bb2"
+    "src/Ledger/Conway/Specification/Certs.lagda.md": "96b1588197df044efa6daf74dc45bec11db4d1bcfc594f07f009e8775d3a8bb2",
+    "src/Ledger/Conway/Specification/Transaction.lagda.md": "ec0a5c8b0f9043f9d615d3c2adb307587aebb3eb0279ed3e82392bc70572cefa",
+    "src/Prelude.lagda.md": "de7fdcf2d3b30954a325fae23030bc84fe901166722d09f5d5806af8e5abec41",
+    "src/Ledger/Conway/Specification/TokenAlgebra/Base.lagda.md": "d6966481926bad467295a281001922307d7466258f1a444329766819e63df50f"
   },
   "rules": {
     "interval": {
@@ -87,6 +90,134 @@
         "CardanoStake NodeSpec.Stake.edit_price"
       ],
       "review": "Require a zero reward entry and the exact recorded deposit for a singleton explicit refund. Both maps project the same account. Today's price is irrelevant."
+    },
+    "delegation": {
+      "file": "src/Ledger/Conway/Specification/Certs.lagda.md",
+      "line": 447,
+      "declaration": "DELEG-delegate",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 243,
+          "declaration": "certDeposit (delegate c _ _ v)"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 272,
+          "declaration": "delegate"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 362,
+          "declaration": "updateCertDeposits pp (delegate c vd khs v ∷ certs)"
+        }
+      ],
+      "agda": [
+        "Stake.delegate-sound",
+        "Stake.delegate-complete"
+      ],
+      "model": "CardanoStake NodeSpec.Stake.delegate_iff",
+      "bridge": "Correspondence Conway.delegation",
+      "also": [
+        "CardanoStake NodeSpec.Stake.join_vote_iff"
+      ],
+      "review": "For either special vote with no pool, every present rewards key requires amount zero and every absent key requires the price. Presence selects delegate vs joinVote even at price zero. Overwrite vote, preserve pools, left-bias existing rewards over zero and add the amount to credential deposits."
+    },
+    "collateral": {
+      "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+      "line": 436,
+      "declaration": "collateralCheck",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 198,
+          "declaration": "collateralFees"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 440,
+          "declaration": "× charge * 100 ≥ txFee * pp"
+        }
+      ],
+      "agda": [
+        "Minimum.minimum-sound",
+        "Minimum.minimum-complete"
+      ],
+      "model": "CardanoCollateral NodeSpec.Collateral.minimum_iff",
+      "bridge": "Correspondence Conway.collateral",
+      "review": "For all natural fees, percentages and net charges, charge must reach the ceiling of fee times percentage divided by 100. Equality passes and a zero product needs zero. Agda retains the other collateralCheck conditions separately.",
+      "also": [
+        "CardanoCollateral NodeSpec.Collateral.minimum_tight"
+      ]
+    },
+    "settlement": {
+      "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+      "line": 208,
+      "declaration": "collateralBalance",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 175,
+          "declaration": "balance"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 178,
+          "declaration": "cbalance"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 194,
+          "declaration": "collateralOuts"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 198,
+          "declaration": "collateralFees"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 441,
+          "declaration": "× totalCollateral ~ just"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 169,
+          "declaration": "collateralInputs"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 170,
+          "declaration": "totalCollateral"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 171,
+          "declaration": "collateralReturn"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Transaction.lagda.md",
+          "line": 281,
+          "declaration": "txOutHash"
+        },
+        {
+          "file": "src/Prelude.lagda.md",
+          "line": 99,
+          "declaration": "_~_ = Connected"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/TokenAlgebra/Base.lagda.md",
+          "line": 77,
+          "declaration": "coin-inject-lemma"
+        }
+      ],
+      "agda": [
+        "Minimum.settlement-sound",
+        "Minimum.settlement-complete"
+      ],
+      "model": "CardanoCollateral NodeSpec.Collateral.charge_iff",
+      "bridge": "Correspondence Conway.settlement",
+      "review": "For every body and UTxO keep full value balance as a premise. Restrict inputs to collateral keys. An absent return contributes zero, a present return contributes its coin value. The charge is the natural difference. Balance implies inputs equal return plus charge. An absent declaration passes, a present declaration must equal charge, including zero."
     }
   }
 }

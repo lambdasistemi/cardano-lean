@@ -11,3 +11,6 @@ registration fresh p d = fresh × (d ≡ p ⊎ d ≡ 0)
 
 retirement : Set → Set → Set
 retirement empty recorded = empty × recorded
+
+delegation : Set → Set → ℕ → ℕ → Set
+delegation fresh present p d = (fresh → d ≡ p) × (present → d ≡ 0)
