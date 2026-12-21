@@ -19,4 +19,19 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, nixos, epyc]
     steps:
-      - run: echo "Lean build gate initialized"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: nix build --no-update-lock-file --no-link . .#reference
+  proofs:
+    name: Lean proofs
+    needs: build-gate
+    runs-on: [self-hosted, nixos, epyc]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: nix flake check --no-update-lock-file
+      - run: nix run --no-update-lock-file .
+      - run: nix develop --quiet --no-update-lock-file --command bash checks/check.sh
+      - run: git diff --exit-code

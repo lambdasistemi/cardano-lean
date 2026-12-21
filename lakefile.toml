@@ -1,0 +1,10 @@
+name = "cardanoLean"
+defaultTargets = ["CardanoInterval", "CardanoTimelock"]
+
+[[lean_lib]]
+name = "CardanoInterval"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "CardanoTimelock"
+srcDir = "lean"
