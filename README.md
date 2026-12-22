@@ -719,6 +719,34 @@ length. Lean proves equality with the [public evaluator](lean/CardanoTimelock.le
 by structural induction. The independent `eval_iff` proof relates that
 evaluator to `Valid` and uses `count_iff` for arbitrary Boolean predicates.
 
+### Computing the deposit total
+
+[`DepositTotal.total keys`](lean/CardanoDepositTotal.lean) supplies the
+deposit observation to the [projected batch](lean/CardanoBatch.lean).
+The opening key list must include every present purpose, even one
+holding zero. Extra and repeated keys are allowed. The active list
+drops absent keys and retains each live key exactly once. Every two
+covering lists give the same total, regardless of order. An omitted
+opening key violates coverage.
+
+[Conway depositsChange](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L397-L401)
+uses the coin totals before and after the candidate update.
+`scope` extends the opening keys with the purposes of all certificate
+edits and proposal indices in a batch. It covers every reached prefix
+and the candidate for the next step, including an uncommitted candidate
+on a collateral branch. This is a finite representation theorem for
+the projected map. Representing the imported deposit map faithfully
+and matching each transaction body and price remain assumptions.
+
+`run_invariant` proves equality of the entire optional final state for
+any two covering opening lists. Both executions therefore also agree
+on rejection.
+
+For example, a pool holding 0 keeps that amount at a price of 5.
+Two proposals at price 7 and an existing stake deposit of 3 yield 17.
+Listing the pool twice affects neither the total nor its membership.
+See the [examples](checks/DepositTotalExamples.lean).
+
 ### Stronger contexts
 
 `Stronger c d` requires every supplied key in `c` to remain in `d`.

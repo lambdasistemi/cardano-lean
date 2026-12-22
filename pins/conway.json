@@ -1536,9 +1536,22 @@
         "CardanoBatch NodeSpec.Batch.pool_at",
         "CardanoBatch NodeSpec.Batch.fees",
         "CardanoBatch NodeSpec.Batch.rejected",
-        "CardanoBatch NodeSpec.Batch.conserved"
+        "CardanoBatch NodeSpec.Batch.conserved",
+        "CardanoDepositTotal NodeSpec.DepositTotal.member",
+        "CardanoDepositTotal NodeSpec.DepositTotal.unique",
+        "CardanoDepositTotal NodeSpec.DepositTotal.invariant",
+        "CardanoDepositTotal NodeSpec.DepositTotal.cert_frame",
+        "CardanoDepositTotal NodeSpec.DepositTotal.unchanged",
+        "CardanoDepositTotal NodeSpec.DepositTotal.candidate",
+        "CardanoDepositTotal NodeSpec.DepositTotal.sufficient",
+        "CardanoDepositTotal NodeSpec.DepositTotal.fold",
+        "CardanoDepositTotal NodeSpec.DepositTotal.after_prefix",
+        "CardanoDepositTotal NodeSpec.DepositTotal.exact_totals",
+        "CardanoDepositTotal NodeSpec.DepositTotal.same_step",
+        "CardanoDepositTotal NodeSpec.DepositTotal.same_run",
+        "CardanoDepositTotal NodeSpec.DepositTotal.run_invariant"
       ],
-      "review": "At any purpose, preserve absence and present zero separately. Add credential and DRep amounts, keep prior pool amounts, remove on deregistration. Proposal index equals tail length, tail first. Apply all certificates left to right after proposals. Faithful kind-specific identifiers, prices, amounts, proposal count, transaction ID, certificate order and deposit coin observation are required. No certificate validity claim."
+      "review": "At any purpose, preserve absence and present zero separately. Add credential and DRep amounts, keep prior pool amounts, remove on deregistration. Proposal index equals tail length, tail first. Apply all certificates left to right after proposals. Faithful kind-specific identifiers, prices, amounts, proposal count, transaction ID, certificate order and deposit coin observation are required. A covering opening key list may include absent and repeated entries. Extend it with certificate targets and transaction-specific proposal keys to compute totals throughout the projected batch. No certificate validity claim."
     }
   }
 }

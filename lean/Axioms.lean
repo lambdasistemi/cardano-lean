@@ -166,3 +166,17 @@ import Correspondence
 #print axioms NodeSpec.Batch.fees
 #print axioms NodeSpec.Batch.rejected
 #print axioms NodeSpec.Batch.conserved
+
+#print axioms NodeSpec.DepositTotal.member
+#print axioms NodeSpec.DepositTotal.unique
+#print axioms NodeSpec.DepositTotal.invariant
+#print axioms NodeSpec.DepositTotal.cert_frame
+#print axioms NodeSpec.DepositTotal.unchanged
+#print axioms NodeSpec.DepositTotal.candidate
+#print axioms NodeSpec.DepositTotal.sufficient
+#print axioms NodeSpec.DepositTotal.fold
+#print axioms NodeSpec.DepositTotal.after_prefix
+#print axioms NodeSpec.DepositTotal.exact_totals
+#print axioms NodeSpec.DepositTotal.same_step
+#print axioms NodeSpec.DepositTotal.same_run
+#print axioms NodeSpec.DepositTotal.run_invariant

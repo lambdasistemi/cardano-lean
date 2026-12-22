@@ -26,6 +26,7 @@ lake build
 lake env lean -DwarningAsError=true checks/FundingExamples.lean
 lake env lean -DwarningAsError=true checks/DepositExamples.lean
 lake env lean -DwarningAsError=true checks/BatchExamples.lean
+lake env lean -DwarningAsError=true checks/DepositTotalExamples.lean
 lake env lean -DwarningAsError=true lean/Axioms.lean | diff -u checks/axioms.txt -
 export INVENTORY
 INVENTORY=$(mktemp)

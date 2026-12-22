@@ -1,3 +1,4 @@
+import CardanoDepositTotal
 import CardanoBatch
 import DepositGuard
 import CapitalGuard

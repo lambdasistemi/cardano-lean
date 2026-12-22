@@ -1,5 +1,5 @@
 name = "cardanoLean"
-defaultTargets = ["CardanoInterval", "CardanoTimelock", "CardanoStake", "CardanoCollateral", "CardanoFees", "CardanoWitnesses", "CardanoMinCoin", "CardanoOutputs", "CardanoPreflight", "CardanoTreasury", "CardanoInputs", "CardanoResources", "CardanoUTXO", "CardanoAddresses", "CardanoValue", "CardanoScripts", "CardanoMap", "CardanoTransition", "CardanoResolution", "CardanoAligned", "CardanoFunding", "CardanoDeposits", "CardanoSequence", "CardanoConservation", "CardanoAccounting", "CardanoDepositUpdate", "Correspondence", "CardanoBatch"]
+defaultTargets = ["CardanoInterval", "CardanoTimelock", "CardanoStake", "CardanoCollateral", "CardanoFees", "CardanoWitnesses", "CardanoMinCoin", "CardanoOutputs", "CardanoPreflight", "CardanoTreasury", "CardanoInputs", "CardanoResources", "CardanoUTXO", "CardanoAddresses", "CardanoValue", "CardanoScripts", "CardanoMap", "CardanoTransition", "CardanoResolution", "CardanoAligned", "CardanoFunding", "CardanoDeposits", "CardanoSequence", "CardanoConservation", "CardanoAccounting", "CardanoDepositUpdate", "Correspondence", "CardanoBatch", "CardanoDepositTotal"]
 
 [[lean_lib]]
 name = "CardanoInterval"
@@ -195,4 +195,8 @@ srcDir = "lean"
 
 [[lean_lib]]
 name = "CardanoBatch"
+srcDir = "lean"
+
+[[lean_lib]]
+name = "CardanoDepositTotal"
 srcDir = "lean"
