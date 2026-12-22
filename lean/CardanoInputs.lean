@@ -18,6 +18,8 @@ private theorem uniqueLoop (xs acc : List Nat) (h : acc.Nodup) :
       apply ih
       exact List.nodup_cons.mpr ⟨fun hx => List.any_eq_false.mp test x hx (Nat.beq_refl x), h⟩
 
+theorem distinctKeys (xs : List Nat) : xs.eraseDups.Nodup := uniqueLoop xs [] (by simp)
+
 private theorem count_le {α : Type} {xs ys : List α} (unique : xs.Nodup)
     (sub : xs ⊆ ys) : xs.length ≤ ys.length := by
   induction xs generalizing ys with

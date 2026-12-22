@@ -106,3 +106,30 @@
 'NodeSpec.Aligned.totals' depends on axioms: [propext]
 'NodeSpec.Aligned.step_iff' depends on axioms: [propext, Quot.sound]
 'Conway.generated' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Funding.entries_iff' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Inputs.distinctKeys' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Funding.distinct' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Funding.balance_eq' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Funding.locks_iff' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Funding.totals' does not depend on any axioms
+'NodeSpec.Funding.step_iff' depends on axioms: [propext, Quot.sound]
+'Conway.funding' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Deposits.accounting' does not depend on any axioms
+'NodeSpec.Deposits.step_iff' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Deposits.committed' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Sequence.append' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Sequence.split_iff' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Sequence.resolves' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Funding.reorder' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Conservation.generated_balance' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Conservation.return_balance' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Conservation.update' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Conservation.covered' depends on axioms: [propext]
+'NodeSpec.Conservation.ordinary' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Conservation.collateral' depends on axioms: [propext, Quot.sound]
+'NodeSpec.Conservation.Laws.commute' does not depend on any axioms
+'NodeSpec.Conservation.Laws.plus' does not depend on any axioms
+'NodeSpec.Conservation.Laws.inject' does not depend on any axioms
+'NodeSpec.Conservation.Represents.oldKeys' does not depend on any axioms
+'NodeSpec.Conservation.Represents.newKeys' does not depend on any axioms
+'NodeSpec.Conservation.Represents.fresh' does not depend on any axioms

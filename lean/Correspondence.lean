@@ -1,3 +1,8 @@
+import CardanoDeposits
+import CardanoSequence
+import CardanoConservation
+import CardanoFunding
+import FundingGuard
 import CardanoAligned
 import GeneratedGuard
 import CardanoResolution
@@ -268,5 +273,9 @@ theorem generated {V O : Type} (key : Nat → Nat) (inj : Function.Injective key
     · rintro ⟨i, label, x, atIndex, raw⟩
       exact ⟨i, x, atIndex, label.symm, raw⟩
   simp only [indexed, generatedGuard]
+
+theorem funding {O : Type} (old : NodeSpec.Map.Lookup Nat O) (keys : List Nat) (k : Nat) (o : O) :
+    (k, o) ∈ NodeSpec.Funding.entries old keys ↔ fundingGuard (k ∈ keys) (old k = some o) := by
+  simp only [NodeSpec.Funding.entries_iff, fundingGuard]
 
 end Conway

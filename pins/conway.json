@@ -1115,6 +1115,11 @@
           "file": "src/Ledger/Conway/Specification/TokenAlgebra/Base.lagda.md",
           "line": 74,
           "declaration": "addValue"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 428,
+          "declaration": "HasCoin-UTxOState .getCoin"
         }
       ],
       "agda": [
@@ -1126,9 +1131,16 @@
       "also": [
         "CardanoValue NodeSpec.Value.all_iff",
         "CardanoValue NodeSpec.Value.upper_mapped",
-        "CardanoValue NodeSpec.Value.failed_conversion"
+        "CardanoValue NodeSpec.Value.failed_conversion",
+        "CardanoDeposits NodeSpec.Deposits.accounting",
+        "CardanoDeposits NodeSpec.Deposits.step_iff",
+        "CardanoConservation NodeSpec.Conservation.ordinary",
+        "CardanoConservation NodeSpec.Conservation.collateral",
+        "CardanoConservation NodeSpec.Conservation.Laws.commute",
+        "CardanoConservation NodeSpec.Conservation.Laws.plus",
+        "CardanoConservation NodeSpec.Conservation.Laws.inject"
       ],
-      "review": "For every transaction compare full consumed and produced values and require zero minted coin. Use spending inputs and ordinary outputs, the same fee, mint, withdrawal total, donation and totals before and after updateDeposits. A net decrease refunds the difference and a net increase charges it. Equality contributes zero on each side. Accounting.exact uses UpperMapping.literal for outer presence only and retains UTXOS to the same post-state."
+      "review": "For every transaction compare full consumed and produced values and require zero minted coin. Use spending inputs and ordinary outputs, the same fee, mint, withdrawal total, donation and totals before and after updateDeposits. A net decrease refunds the difference and a net increase charges it. Equality contributes zero on each side. Accounting.exact uses UpperMapping.literal for outer presence only and retains UTXOS to the same post-state. Deposits takes both totals from the same pre-state and candidate update, including on the failed-script branch. Supply faithful getCoin and updateDeposits. Coin conservation counts fees, deposits and donations with the finite UTxO. Assume full key coverage, no surviving collisions, faithful generated values and the stated value laws. Require an active collateral guard on the failed-script branch."
     },
     "scripts": {
       "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
@@ -1195,9 +1207,13 @@
       "also": [
         "CardanoScripts NodeSpec.Scripts.unique",
         "CardanoTransition NodeSpec.Transition.step_iff",
-        "CardanoTransition NodeSpec.Transition.deterministic"
+        "CardanoTransition NodeSpec.Transition.deterministic",
+        "CardanoDeposits NodeSpec.Deposits.committed",
+        "CardanoSequence NodeSpec.Sequence.append",
+        "CardanoSequence NodeSpec.Sequence.split_iff",
+        "CardanoSequence NodeSpec.Sequence.resolves"
       ],
-      "review": "For every environment, pre-state, transaction and post-state, UTXOS requires evaluation equal to the declared flag. True requires ValidCertDeposits, spends ordinary inputs and adds fee and donation with updated deposits. False spends collateral and adds the collateral charge with deposits and donations unchanged. Supply the precise restricted left-biased unions, updated map, evaluation and certificate predicate. PhaseTwo.exact combines both alternatives with Accounting.Covered for UTXO. Determinism.utxos and Determinism.utxo prove propositional equality of post-states from the same environment, initial state and transaction using the common flag and constructor targets. Transition.step combines Value.all and Map.step sharing spending and collateral membership, paid fee, net charge and donation."
+      "review": "For every environment, pre-state, transaction and post-state, UTXOS requires evaluation equal to the declared flag. True requires ValidCertDeposits, spends ordinary inputs and adds fee and donation with updated deposits. False spends collateral and adds the collateral charge with deposits and donations unchanged. Supply the precise restricted left-biased unions, updated map, evaluation and certificate predicate. PhaseTwo.exact combines both alternatives with Accounting.Covered for UTXO. Determinism.utxos and Determinism.utxo prove propositional equality of post-states from the same environment, initial state and transaction using the common flag and constructor targets. Transition.step combines Value.all and Map.step sharing spending and collateral membership, paid fee, net charge and donation. Commit the candidate deposits only for the ordinary branch. Sequence composes this projected transition at the actual intermediate state, with fresh context projections supplied per item. No block rules."
     },
     "entry": {
       "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
@@ -1233,7 +1249,12 @@
         "CardanoMap NodeSpec.Map.none_iff",
         "CardanoMap NodeSpec.Map.step_iff",
         "CardanoMap NodeSpec.Map.target",
-        "CardanoMap NodeSpec.Map.deterministic"
+        "CardanoMap NodeSpec.Map.deterministic",
+        "CardanoConservation NodeSpec.Conservation.update",
+        "CardanoConservation NodeSpec.Conservation.covered",
+        "CardanoConservation NodeSpec.Conservation.Represents.oldKeys",
+        "CardanoConservation NodeSpec.Conservation.Represents.newKeys",
+        "CardanoConservation NodeSpec.Conservation.Represents.fresh"
       ],
       "review": "For any key and output, remove spent keys before taking the left-biased union. Any surviving entry for the key blocks every generated entry for that key. MapUpdate.ordinary and collateral specialize both actual UTXOS post-states. Preserve membership, key and output identity, and supply exact outs and collateralOuts independently. For fixed pre-state, changes and declared flag all successful transitions yield the same state, even with separate evaluation and certificate evidence."
     },
@@ -1305,9 +1326,59 @@
         "CardanoAligned NodeSpec.Aligned.return_alignment",
         "CardanoAligned NodeSpec.Aligned.withdrawal_at",
         "CardanoAligned NodeSpec.Aligned.totals",
-        "CardanoAligned NodeSpec.Aligned.step_iff"
+        "CardanoAligned NodeSpec.Aligned.step_iff",
+        "CardanoConservation NodeSpec.Conservation.generated_balance",
+        "CardanoConservation NodeSpec.Conservation.return_balance"
       ],
       "review": "For each ordinary output occurrence, use its zero-based index paired with the transaction ID. Generated.indexed proves deduplication retains all unique positions. Generated.collateral locates the optional return after the ordinary list. Project one coherent output record per occurrence, one withdrawal per distinct reward account, faithful key labels, sizes, raw values, addresses and coin. Require the projected value sum to agree with ledger balance. Resolution supplies input domain membership."
+    },
+    "funding": {
+      "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+      "line": 175,
+      "declaration": "balance",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 199,
+          "declaration": "collateralFees"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 210,
+          "declaration": "balance"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 438,
+          "declaration": "All"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 472,
+          "declaration": "=  balance"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 583,
+          "declaration": "∙ txIns"
+        }
+      ],
+      "agda": [
+        "Funding.sound",
+        "Funding.complete"
+      ],
+      "model": "CardanoFunding NodeSpec.Funding.entries_iff",
+      "bridge": "Correspondence Conway.funding",
+      "also": [
+        "CardanoInputs NodeSpec.Inputs.distinctKeys",
+        "CardanoFunding NodeSpec.Funding.distinct",
+        "CardanoFunding NodeSpec.Funding.balance_eq",
+        "CardanoFunding NodeSpec.Funding.locks_iff",
+        "CardanoFunding NodeSpec.Funding.totals",
+        "CardanoFunding NodeSpec.Funding.step_iff",
+        "CardanoFunding NodeSpec.Funding.reorder"
+      ],
+      "review": "For every pre-state, key and output, restrict independently to spending and collateral. Count each found key once per group. References alone contribute neither value nor locks. Preserve key identity, hashed output values, verification-key tests, injection of zero and addition. Require commuting fold steps for arbitrary enumerations. Resolution still checks all requested keys."
     }
   }
 }

@@ -1526,3 +1526,32 @@ module Generated (txs : TransactionStructure) (abs : AbstractFunctions txs) wher
 
     complete : B.generated (txId ,_) k At → (k , o) ∈ V.outs b ˢ
     complete = from ordinary
+
+import FundingGuard
+
+module Funding (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  open TransactionStructure txs
+  open Equivalence using (to; from)
+  module B = FundingGuard
+  module V = U txs abs
+
+  module _ (old : UTxO) (wanted : ℙ TxIn) (k : TxIn) (o : TxOut) where
+    selected = k ∈ wanted
+    prior = (k , o) ∈ old ˢ
+    Member = (k , o) ∈ (old ∣ wanted) ˢ
+
+    sound : Member → B.funding selected prior
+    sound h = from ∈-filter h
+
+    complete : B.funding selected prior → Member
+    complete h = to ∈-filter h
+
+  module _ (st : V.UTxOState) (b : TxBody) (k : TxIn) (o : TxOut) where
+    open TxBody b
+    u = V.UTxOState.utxo st
+
+    spending : (k , o) ∈ (u ∣ txIns) ˢ ⇔ B.funding (k ∈ txIns) ((k , o) ∈ u ˢ)
+    spending = mk⇔ (sound u txIns k o) (complete u txIns k o)
+
+    collateral : (k , o) ∈ (u ∣ collateralInputs) ˢ ⇔ B.funding (k ∈ collateralInputs) ((k , o) ∈ u ˢ)
+    collateral = mk⇔ (sound u collateralInputs k o) (complete u collateralInputs k o)

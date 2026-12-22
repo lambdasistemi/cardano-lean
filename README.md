@@ -426,6 +426,84 @@ not verify decoding, account uniqueness, or transport an arbitrary Agda
 indexed sum into Lean. The other input, deposit, fee, resource and script
 projection obligations still apply.
 
+### Funding from the input map
+
+[`NodeSpec.Funding.step ops value keyLock pre p b`](lean/CardanoFunding.lean)
+overwrites spent value, collateral input value and collateral key checks
+before running `Aligned.step`. For every key and raw output, `entries_iff`
+requires both selection and a matching pre-state lookup. The
+[Agda proof](agda/Correspondence.agda) specializes this
+[equation](agda/FundingGuard.agda) to both
+[spending](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L470-L475)
+and [collateral](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L436-L445).
+`distinct` proves uniqueness of projected keys. `balance_eq` compares the
+fold with any exact enumeration with distinct keys when the addition
+steps commute. `locks_iff` checks all found collateral outputs. `totals`
+ties both balances and the net charge to the projection. `step_iff`
+requires every requested key to resolve, including references.
+
+For example, let keys 1 and 2 each hold 7 and key 3 hold 90. Spending
+[1, 1, 2], collateral [2, 2] and references [3] yield 14 spent, 7 in
+collateral and only the lock of 2. A missing 3 rejects either branch.
+An empty group contributes injected zero. The enumeration visits only
+requested keys. Ledger interpretation requires faithful keys, a value
+observer agreeing with the ledger's hashed output projection, a lock
+observer agreeing with verification-key addresses, and the same value
+monoid as for generated outputs. The bridge proves restriction membership.
+Agreement of the cross-language value representations remains assumed.
+
+### Candidate deposits and successive projections
+
+[`NodeSpec.Deposits.step ops value keyLock total pre p b`](lean/CardanoDeposits.lean)
+takes `total : D → Nat` and overwrites both deposit amounts before funding.
+Use the ledger's deposit coin total and supply the
+[candidate update](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L383-L401)
+as `p.updated`. The `Accounting` and `PhaseTwo` proofs in
+[Agda](agda/Correspondence.agda) use this same update in the two value
+equations and the ordinary post-state. For any successful step, `committed`
+identifies the resulting deposit state. `accounting` expands both sides
+of the value equation, and `step_iff` ties the checks to execution.
+From 5 to 7, charge 2. From 5 to 3, refund 2. At equality both amounts
+are zero. A failed script still checks the candidate change but leaves
+the deposit state untouched.
+
+[`NodeSpec.Sequence.run ops value keyLock total pre items`](lean/CardanoSequence.lean)
+threads successful states through an ordered list of projection and bundle
+pairs. The empty list returns the initial state. The first rejection
+returns `none`. For any split, `append` and `split_iff` characterize
+composition. `resolves` ties every required lookup to the actual prefix
+result. A second item can spend the first item's generated output, or
+its collateral return on a failed script. A removed input without a
+replacement fails even with a stale supplied domain.
+[Examples](checks/FundingExamples.lean) exercise both branches.
+Supply each item's environment, update, script evidence and other
+unresolved fields relative to its actual input state. This is iteration
+of the projected UTXO rule only. Block checks remain outside its scope.
+
+### Coin conservation
+
+[`NodeSpec.Conservation`](lean/CardanoConservation.lean) counts
+[UTxO coin, fees, deposits and donations](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L427-L431)
+over a finite list covering all live and generated keys. Repetitions
+in that list count once. `covered` proves that this also covers the
+result. Assume commuting value fold steps, additive coin projection and
+coin-preserving injection. Supply faithful raw output values, injective
+ordinary key labels and the same deposit interpretation as above.
+`generated_balance` and `return_balance` identify the two map folds with
+the aligned values. `update` proves that new coin plus removed coin equals
+old coin plus generated coin when generated keys avoid surviving entries.
+A removed key can be reused. A surviving key holding 7 would hide a
+generated 12 at that key, so freshness matters.
+
+For every successful `Deposits.step` satisfying those hypotheses,
+`ordinary` proves that capital increases by exactly the withdrawal sum.
+`collateral` proves unchanged capital on the failed-script branch when
+there is at least one redeemer. Without that assumption, the projected
+fee guard can skip collateral balance. For example, a return of 2 with
+no collateral inputs would add 2 and charge zero. These are coin
+identities for the projected transition. They do not establish native
+asset conservation, certificate validity or block acceptance.
+
 ## Transaction preflight
 
 `NodeSpec.Preflight.check slot lo hi txsize maxTxSize expected declared`
@@ -801,9 +879,12 @@ Subsequent builds check the Agda proofs, regenerated equations, Lean proofs,
 [axiom reports](checks/axioms.txt), theorem inventory and negative controls.
 The controls change one boundary at a time and require both kernels to reject the
 corresponding proofs after the changed equations compile.
+Each change runs in a separate directory. On multi-core Nix builds the
+checker runs up to two controls at once. Set `NIX_BUILD_CORES=1` when
+running the development script to use one Agda process at a time.
 Use `nix develop` for Lean 4.35.0 and `bash checks/check.sh` while editing.
 
-Import `CardanoAligned`, `CardanoResolution`, `CardanoTransition`, `CardanoMap`, `CardanoScripts`, `CardanoValue`, `CardanoAddresses`, `CardanoUTXO`, `CardanoResources`, `CardanoInputs`, `CardanoTreasury`, `CardanoPreflight`,
+Import `CardanoConservation`, `CardanoSequence`, `CardanoDeposits`, `CardanoFunding`, `CardanoAligned`, `CardanoResolution`, `CardanoTransition`, `CardanoMap`, `CardanoScripts`, `CardanoValue`, `CardanoAddresses`, `CardanoUTXO`, `CardanoResources`, `CardanoInputs`, `CardanoTreasury`, `CardanoPreflight`,
 `CardanoOutputs`, `CardanoMinCoin`, `CardanoInterval`, `CardanoTimelock`,
 `CardanoWitnesses`, `CardanoStake`, `CardanoCollateral`, `CardanoFees` or
 `Correspondence` from the `cardanoLean` Lake package. Decoding, pool and

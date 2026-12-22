@@ -1,4 +1,5 @@
 """One changed rule at a time. Each replacement must elaborate before its proof fails."""
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import redirect_stdout
 from copy import deepcopy
 from io import StringIO
@@ -141,8 +142,12 @@ def mutation(name, before, after):
         print(f"Lean and Agda rejected changed {name} equations")
 
 
-if __name__ == "__main__":
-    tracking()
+def cases(submit, run):
+    from funding_control import funding_mutation
+
+    def mutation(*args):
+        submit(run, *args)
+
     mutation("interval", " = s < r", " = s ≤ r")
     mutation("start", "s ≤ l", "l ≤ s")
     mutation("expire", "expire s _ (some r) = r ≤ s\nexpire s _ none = False",
@@ -172,3 +177,26 @@ if __name__ == "__main__":
     mutation("scripts", "post ≡ collateral", "post ≡ ordinary")
     mutation("entry", "kept × present", "kept × prior")
     mutation("generated", "key i × indexed i", "key (suc i) × indexed i")
+    submit(funding_mutation)
+
+
+def run_controls(jobs, run=mutation):
+    if jobs == 1:
+        cases(lambda job, *args: job(*args), run)
+        return
+    # Each control compiles its own changed sources in a fresh directory.
+    # Limit concurrent Agda processes even on hosts with many cores.
+    pending = []
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        cases(lambda *args: pending.append(pool.submit(*args)), run)
+        try:
+            for task in as_completed(pending):
+                task.result()
+        finally:
+            for task in pending:
+                task.cancel()
+
+
+if __name__ == "__main__":
+    tracking()
+    run_controls(max(1, min(2, int(os.getenv("NIX_BUILD_CORES", "1")))))
