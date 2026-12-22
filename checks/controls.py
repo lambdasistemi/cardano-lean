@@ -178,6 +178,10 @@ def cases(submit, run):
     mutation("entry", "kept × present", "kept × prior")
     mutation("generated", "key i × indexed i", "key (suc i) × indexed i")
     submit(funding_mutation)
+    from funding_control import capital_mutation
+    submit(capital_mutation)
+    from funding_control import deposit_mutation
+    submit(deposit_mutation)
 
 
 def run_controls(jobs, run=mutation):

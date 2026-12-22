@@ -218,4 +218,23 @@ theorem collateral (laws : Laws ops) (keyLock : O → Bool) (total : D → Nat)
     unfold capital
     omega
 
+/-- Exact pot decomposition, including collisions, without balance or coverage hypotheses. -/
+theorem branches (keyLock : O → Bool) (total : D → Nat)
+    {pre post : Transition.State O D} {p : Transition.Projection V O D} {b : Aligned.Bundle V O}
+    (ok : Deposits.step ops value keyLock total pre p b = some post) (keys : List Nat) :
+    (p.declared = true ∧
+      coins ops value (Map.update pre.utxo p.resolved.spending.contains
+        (Aligned.generated b.key b.ordinary)) keys + (pre.fees + p.resolved.fee) +
+        total p.updated + (pre.donations + p.flows.donation) = capital ops value total keys post) ∨
+    (p.declared = false ∧
+      coins ops value (Map.update pre.utxo p.resolved.collateral.contains
+        (Aligned.returned b)) keys + (pre.fees +
+          (coins ops value pre.utxo p.resolved.collateral -
+            ops.coin (Aligned.balance ops b.collateralReturn.toList))) +
+        total pre.deposits + pre.donations = capital ops value total keys post) := by
+  have branch := ((Transition.step_iff ..).mp ((Deposits.step_iff ..).mp ok).2).2
+  rcases (Map.step_iff ..).mp branch with ⟨_, _, h, rfl⟩ | ⟨_, h, rfl⟩
+  · exact .inl ⟨h, rfl⟩
+  · exact .inr ⟨h, rfl⟩
+
 end NodeSpec.Conservation

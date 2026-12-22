@@ -1,5 +1,5 @@
-import CardanoSequence
-import CardanoConservation
+import CapitalGuard
+import CardanoAccounting
 
 open NodeSpec
 
@@ -90,3 +90,24 @@ private def inactive : Sequence.Item Nat Nat Nat :=
   ⟨{ p with resolved := { p.resolved with collateral := [], redeemerCount := 0 } }, bundle⟩
 
 example : (runItems [inactive]).map capital = some 111 := rfl
+
+-- The collateral input at 4 comes from the first payment. Its charge is 15 − 2.
+private def chargeNext : Sequence.Item Nat Nat Nat :=
+  let p := tx false
+  ⟨{ p with updated := 5
+            resolved := { p.resolved with
+              spending := [4], collateral := [4,4], declared := some 13 } },
+   ⟨[out 13], some (out 2), [], (· + 6)⟩⟩
+
+private def mixed := [withdrawing, chargeNext, spendNext 7 0 5]
+private def receipt := Accounting.receipt ops id (fun _ => true) id pre
+
+example : receipt [] = some [] := rfl
+example : receipt mixed = some [2, 13, 2] := rfl
+example : (runItems mixed).map (·.fees) = some 17 := rfl
+example : (runItems mixed).map (Conservation.capital ops id id [1,2,3,4,5,6,7]) = some 112 := rfl
+example : receipt [withdrawing, chargeNext, spendNext 4 13 5] = none := rfl
+
+-- All four pots contribute. In particular fees and donations are unequal.
+example : Conway.capitalGuard 11 2 5 7 25 := rfl
+example : ¬ Conway.capitalGuard 11 2 5 7 20 := by unfold Conway.capitalGuard; decide

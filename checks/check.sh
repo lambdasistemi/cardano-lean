@@ -20,8 +20,12 @@ python3 checks/scripts.py | diff -u lean/ScriptsGuard.lean -
 python3 checks/entry.py | diff -u lean/MapGuard.lean -
 python3 checks/generated.py | diff -u lean/GeneratedGuard.lean -
 python3 checks/funding.py | diff -u lean/FundingGuard.lean -
+python3 checks/deposit.py | diff -u lean/DepositGuard.lean -
+python3 checks/capital.py | diff -u lean/CapitalGuard.lean -
 lake build
 lake env lean -DwarningAsError=true checks/FundingExamples.lean
+lake env lean -DwarningAsError=true checks/DepositExamples.lean
+lake env lean -DwarningAsError=true checks/BatchExamples.lean
 lake env lean -DwarningAsError=true lean/Axioms.lean | diff -u checks/axioms.txt -
 export INVENTORY
 INVENTORY=$(mktemp)

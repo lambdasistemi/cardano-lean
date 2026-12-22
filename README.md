@@ -504,6 +504,108 @@ no collateral inputs would add 2 and charge zero. These are coin
 identities for the projected transition. They do not establish native
 asset conservation, certificate validity or block acceptance.
 
+The [capital equation](agda/CapitalGuard.agda) and its
+[renderer](checks/capital.py) compare a claimed total with the four
+state components. In [Agda](agda/Correspondence.agda), `Capital.sound`
+and `Capital.complete` identify this comparison with the pinned
+`HasCoin-UTxOState` observation. `Capital.branches` computes it for
+[both UTXOS constructors](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L510-L540).
+Lean's `Conway.capital` and `Conservation.branches` give the corresponding
+finite observation and branch calculations. They still describe the
+result when a generated key collides. The map and deposit observations
+must agree with the ledger to interpret that result.
+
+### Accounting across a sequence
+
+[`NodeSpec.Accounting.receipt ops value keyLock total pre items`](lean/CardanoAccounting.lean)
+returns one amount per executed step in order. `fee_step` and `fees`
+identify the increase in state fees with their sum for every successful
+run. The receipt is empty on an empty run. `rejected` proves that a
+rejected run returns no receipt. These facts require no freshness or
+value algebra assumptions. Each amount is the ordinary fee or the net
+collateral charge measured at that step's own input state.
+
+For fixed exhaustive keys, `Grounds` requires `Ready` at each reachable
+prefix, with the branch-specific coverage, freshness, fidelity and
+collateral activity hypotheses above. Under those grounds and `Laws`,
+`conserved` sums ordinary withdrawals over any successful projected run.
+For example, withdrawing 3 and paying 15 creates a new key. Using that
+key twice in the next collateral list with a return of 2 charges 13 once.
+Spending the return with fee 2 gives the receipt [2, 13, 2] and raises
+capital from 109 to 112. Trying to spend the removed collateral instead
+rejects the run and its receipt.
+
+### Deposit map updates
+
+[`NodeSpec.DepositUpdate.step ops value keyLock total pp body pre p b`](lean/CardanoDepositUpdate.lean)
+takes a deposit book indexed by purpose. It replaces `p.updated` with
+`update pp body pre.deposits` before calling `Deposits.step`. Supply
+the same body's transaction ID, proposal count and certificate list,
+faithful identifiers within each purpose, the applicable prices and
+an exact deposit coin total. Keep absent entries distinct from zero.
+
+| [Projected certificate](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L242-L252) | Change at the selected purpose |
+| --- | --- |
+| Registration | Add the protocol key deposit to the credential |
+| Delegation or DRep registration | Add the certificate amount to the credential or DRep |
+| Pool registration | Insert the pool price only if the pool key is absent |
+| Credential or DRep deregistration | Remove the corresponding key |
+| Pool retirement or committee hot key registration | Leave the book unchanged |
+
+[Apply proposals first](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L349-L385).
+Process the tail before adding the proposal price at the index equal
+to the tail length. `proposal_at` identifies exactly indices below the
+count for that transaction ID. Then process certificates left to right.
+`proposal_update` proves certificates preserve these proposal entries.
+`pool_charge` adds the protocol price once exactly when a pool is absent
+and occurs in the certificate list.
+`certs_append` composes consecutive lists, `pool_update` handles a pool
+anywhere in the list and `committed` gives the resulting lookup for
+each executed branch. For example, two registrations at price 5 produce
+5 from absence and retain an existing zero. Removing a credential then
+delegating with 0 creates a present zero. Reversing the edits removes it.
+See the [executable examples](checks/DepositExamples.lean).
+
+[Safe Agda](agda/DepositEvidence.agda) proves the arbitrary-key observation
+through both folds. `Deposit.update-at` in the [correspondence](agda/Correspondence.agda)
+relates that observation in both directions to the pinned update.
+The [edit equations](agda/DepositGuard.agda) generate the Lean comparison.
+The constructor projection and fold correspondence require review across
+languages. The separate [ValidCertDeposits premise](https://github.com/IntersectMBO/formal-ledger-specifications/blob/15b60af624de190ad6c27841377a31dd227d0ec6/src/Ledger/Conway/Specification/Utxo.lagda.md#L269-L292)
+uses additive pool accumulation internally. Its evidence is still supplied.
+This model computes the deposit candidate only and establishes no certificate
+or delegation validity.
+
+### Deposit updates across a batch
+
+[`Batch.run`](lean/CardanoBatch.lean) processes a list of projected
+transactions. Each item carries the prices and body used to compute its
+candidate deposit book. Each step reads the state left by the preceding
+one and overwrites any caller-supplied candidate. A rejected step stops
+the run and leaves no receipt.
+
+For every list, `prepared` equates this computation with the earlier
+`Sequence.run` on a list prepared in advance. The preparation uses the
+declared branch to predict the next book. The transition still checks
+that declaration. The equality covers the entire optional state, even
+when a declaration is wrong. The `final_book` theorem identifies the
+book at the end of every successful run.
+
+The [deposit fold](#deposit-map-updates) and `pool_at` fix the price at
+each pool key. A prior entry, even zero, persists. Otherwise the first
+ordinary settlement containing its registration supplies the amount.
+For example, if the transaction at price 5 settles collateral and the
+transaction at price 9 succeeds ordinarily, the recorded amount is 9.
+If both settle ordinarily, it is 5. The [examples](checks/BatchExamples.lean)
+also cover a collateral return and a rejected suffix.
+
+The fee totals and coin conservation results carry over from
+[sequence accounting](#accounting-across-a-sequence). Conservation still
+requires its value laws and observations at every intermediate state.
+This composes the projected UTxO rules. Prices, certificate validity and
+the transaction context still come from the caller. There are no epoch
+transitions or delayed pool deposit refunds inside this computation.
+
 ## Transaction preflight
 
 `NodeSpec.Preflight.check slot lo hi txsize maxTxSize expected declared`
@@ -884,7 +986,7 @@ checker runs up to two controls at once. Set `NIX_BUILD_CORES=1` when
 running the development script to use one Agda process at a time.
 Use `nix develop` for Lean 4.35.0 and `bash checks/check.sh` while editing.
 
-Import `CardanoConservation`, `CardanoSequence`, `CardanoDeposits`, `CardanoFunding`, `CardanoAligned`, `CardanoResolution`, `CardanoTransition`, `CardanoMap`, `CardanoScripts`, `CardanoValue`, `CardanoAddresses`, `CardanoUTXO`, `CardanoResources`, `CardanoInputs`, `CardanoTreasury`, `CardanoPreflight`,
+Import `CardanoDepositUpdate`, `CardanoAccounting`, `CardanoConservation`, `CardanoSequence`, `CardanoDeposits`, `CardanoFunding`, `CardanoAligned`, `CardanoResolution`, `CardanoTransition`, `CardanoMap`, `CardanoScripts`, `CardanoValue`, `CardanoAddresses`, `CardanoUTXO`, `CardanoResources`, `CardanoInputs`, `CardanoTreasury`, `CardanoPreflight`,
 `CardanoOutputs`, `CardanoMinCoin`, `CardanoInterval`, `CardanoTimelock`,
 `CardanoWitnesses`, `CardanoStake`, `CardanoCollateral`, `CardanoFees` or
 `Correspondence` from the `cardanoLean` Lake package. Decoding, pool and

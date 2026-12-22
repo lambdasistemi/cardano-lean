@@ -67,6 +67,45 @@ module Locks (cs : CryptoStructure) (es : EpochStructure) where
   expire-complete {r = nothing} ()
 
 import Ledger.Conway.Specification.Certs as Certs
+
+import CapitalGuard
+
+module Capital (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  open TransactionStructure txs
+  open Certs govStructure using (DecEq-DepositPurpose)
+  module B = CapitalGuard
+  module V = U txs abs
+
+  amount : V.UTxOState → Coin
+  amount = V.HasCoin-UTxOState .getCoin
+
+  module _ (st : V.UTxOState) (n : Coin) where
+    open V.UTxOState st
+    outputs = V.cbalance utxo
+    held = getCoin deposits
+
+    sound : amount st ≡ n → B.capital outputs fees held donations n
+    sound h = h
+
+    complete : B.capital outputs fees held donations n → amount st ≡ n
+    complete h = h
+
+  module _ (env : V.UTxOEnv) (st : V.UTxOState) (tx : Tx) where
+    open Tx tx
+    open TxBody body
+    open V.UTxOState st
+    pp = V.UTxOEnv.pparams env
+    validCoin = V.cbalance ((utxo ∣ txIns ᶜ) ∪ˡ V.outs body)
+    failedCoin = V.cbalance ((utxo ∣ collateralInputs ᶜ) ∪ˡ V.collateralOuts body)
+    updated = getCoin (V.updateDeposits pp body deposits)
+
+    branches : ∀ {post} → env V.⊢ st ⇀⦇ tx ,UTXOS⦈ post →
+      (isValid ≡ true × B.capital validCoin (fees Nat.+ txFee) updated
+        (donations Nat.+ txDonation) (amount post)) ⊎
+      (isValid ≡ false × B.capital failedCoin (fees Nat.+ V.collateralFees body utxo)
+        (getCoin deposits) donations (amount post))
+    branches (V.Scripts-Yes (_ , _ , ok)) = inj₁ (ok , refl)
+    branches (V.Scripts-No (_ , bad)) = inj₂ (bad , refl)
 import StakeGuards
 
 module Stake (txs : TransactionStructure) (abs : AbstractFunctions txs) where
@@ -1555,3 +1594,28 @@ module Funding (txs : TransactionStructure) (abs : AbstractFunctions txs) where
 
     collateral : (k , o) ∈ (u ∣ collateralInputs) ˢ ⇔ B.funding (k ∈ collateralInputs) ((k , o) ∈ u ˢ)
     collateral = mk⇔ (sound u collateralInputs k o) (complete u collateralInputs k o)
+
+import DepositEvidence
+import DepositGuard
+
+module Deposit (txs : TransactionStructure) (abs : AbstractFunctions txs) where
+  module B = DepositGuard
+  module V = U txs abs
+  open TransactionStructure txs
+  open Certs govStructure
+  open DepositEvidence.Proof txs abs using (At; change; unique; edited; result; exact)
+
+  module _ (d : Deposits)
+           (k : DepositPurpose)
+           (e : B.Edit) (x y : Maybe Coin) (prior : At d k x) where
+    sound : At (change d k e) k y → B.deposit e x y
+    sound = unique (change d k e) k (B.apply e x) y (edited d k e x prior)
+
+    complete : B.deposit e x y → At (change d k e) k y
+    complete eq = subst (At (change d k e) k) eq (edited d k e x prior)
+
+  module _ (pp : PParams) (b : TxBody) (d : Deposits) (k : DepositPurpose)
+           (x y : Maybe Coin) (prior : At d k x) where
+    update-at : At (V.updateDeposits pp b d) k y ⇔ (result pp k b x ≡ y)
+    update-at = mk⇔ (unique (V.updateDeposits pp b d) k _ y (exact pp k b d x prior))
+      (λ eq → subst (At (V.updateDeposits pp b d) k) eq (exact pp k b d x prior))

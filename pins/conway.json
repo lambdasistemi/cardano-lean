@@ -1138,9 +1138,10 @@
         "CardanoConservation NodeSpec.Conservation.collateral",
         "CardanoConservation NodeSpec.Conservation.Laws.commute",
         "CardanoConservation NodeSpec.Conservation.Laws.plus",
-        "CardanoConservation NodeSpec.Conservation.Laws.inject"
+        "CardanoConservation NodeSpec.Conservation.Laws.inject",
+        "CardanoAccounting NodeSpec.Accounting.conserved"
       ],
-      "review": "For every transaction compare full consumed and produced values and require zero minted coin. Use spending inputs and ordinary outputs, the same fee, mint, withdrawal total, donation and totals before and after updateDeposits. A net decrease refunds the difference and a net increase charges it. Equality contributes zero on each side. Accounting.exact uses UpperMapping.literal for outer presence only and retains UTXOS to the same post-state. Deposits takes both totals from the same pre-state and candidate update, including on the failed-script branch. Supply faithful getCoin and updateDeposits. Coin conservation counts fees, deposits and donations with the finite UTxO. Assume full key coverage, no surviving collisions, faithful generated values and the stated value laws. Require an active collateral guard on the failed-script branch."
+      "review": "For every transaction compare full consumed and produced values and require zero minted coin. Use spending inputs and ordinary outputs, the same fee, mint, withdrawal total, donation and totals before and after updateDeposits. A net decrease refunds the difference and a net increase charges it. Equality contributes zero on each side. Accounting.exact uses UpperMapping.literal for outer presence only and retains UTXOS to the same post-state. Deposits takes both totals from the same pre-state and candidate update, including on the failed-script branch. Supply faithful getCoin and updateDeposits. Coin conservation counts fees, deposits and donations with the finite UTxO. Assume full key coverage, no surviving collisions, faithful generated values and the stated value laws. Require an active collateral guard on the failed-script branch. For fixed exhaustive keys and each reachable prefix, require the selected branch assumptions at its actual input state. Sum withdrawals only for successful ordinary branches."
     },
     "scripts": {
       "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
@@ -1211,9 +1212,12 @@
         "CardanoDeposits NodeSpec.Deposits.committed",
         "CardanoSequence NodeSpec.Sequence.append",
         "CardanoSequence NodeSpec.Sequence.split_iff",
-        "CardanoSequence NodeSpec.Sequence.resolves"
+        "CardanoSequence NodeSpec.Sequence.resolves",
+        "CardanoAccounting NodeSpec.Accounting.fee_step",
+        "CardanoAccounting NodeSpec.Accounting.fees",
+        "CardanoAccounting NodeSpec.Accounting.rejected"
       ],
-      "review": "For every environment, pre-state, transaction and post-state, UTXOS requires evaluation equal to the declared flag. True requires ValidCertDeposits, spends ordinary inputs and adds fee and donation with updated deposits. False spends collateral and adds the collateral charge with deposits and donations unchanged. Supply the precise restricted left-biased unions, updated map, evaluation and certificate predicate. PhaseTwo.exact combines both alternatives with Accounting.Covered for UTXO. Determinism.utxos and Determinism.utxo prove propositional equality of post-states from the same environment, initial state and transaction using the common flag and constructor targets. Transition.step combines Value.all and Map.step sharing spending and collateral membership, paid fee, net charge and donation. Commit the candidate deposits only for the ordinary branch. Sequence composes this projected transition at the actual intermediate state, with fresh context projections supplied per item. No block rules."
+      "review": "For every environment, pre-state, transaction and post-state, UTXOS requires evaluation equal to the declared flag. True requires ValidCertDeposits, spends ordinary inputs and adds fee and donation with updated deposits. False spends collateral and adds the collateral charge with deposits and donations unchanged. Supply the precise restricted left-biased unions, updated map, evaluation and certificate predicate. PhaseTwo.exact combines both alternatives with Accounting.Covered for UTXO. Determinism.utxos and Determinism.utxo prove propositional equality of post-states from the same environment, initial state and transaction using the common flag and constructor targets. Transition.step combines Value.all and Map.step sharing spending and collateral membership, paid fee, net charge and donation. Commit the candidate deposits only for the ordinary branch. Sequence composes this projected transition at the actual intermediate state, with fresh context projections supplied per item. No block rules. For a sequence, record each declared fee or actual net collateral charge at the corresponding prefix state. Reject the receipt if any projected step fails."
     },
     "entry": {
       "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
@@ -1379,6 +1383,162 @@
         "CardanoFunding NodeSpec.Funding.reorder"
       ],
       "review": "For every pre-state, key and output, restrict independently to spending and collateral. Count each found key once per group. References alone contribute neither value nor locks. Preserve key identity, hashed output values, verification-key tests, injection of zero and addition. Require commuting fold steps for arbitrary enumerations. Resolution still checks all requested keys."
+    },
+    "capital": {
+      "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+      "line": 428,
+      "declaration": "HasCoin-UTxOState .getCoin",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 225,
+          "declaration": "HasCoin-UTxO"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 226,
+          "declaration": "HasCoin-UTxO .getCoin"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 179,
+          "declaration": "cbalance"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 525,
+          "declaration": "Γ ⊢"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 540,
+          "declaration": "Γ ⊢"
+        }
+      ],
+      "agda": [
+        "Capital.sound",
+        "Capital.complete"
+      ],
+      "model": "CardanoConservation NodeSpec.Conservation.branches",
+      "bridge": "Correspondence Conway.capital",
+      "review": "For any state and claimed coin total, observe UTxO coin, fees, deposits and donations. Capital.branches decomposes both actual UTXOS result constructors. Interpret the finite observation with exhaustive key coverage and faithful values and deposit totals. This decomposition needs neither freshness nor an active redeemer. Those remain premises of conservation."
+    },
+    "deposit": {
+      "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+      "line": 383,
+      "declaration": "updateDeposits",
+      "related": [
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 242,
+          "declaration": "certDeposit"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 249,
+          "declaration": "certRefund"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 350,
+          "declaration": "updateCertDeposits"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 356,
+          "declaration": "updateCertDeposits"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 362,
+          "declaration": "updateCertDeposits"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 364,
+          "declaration": "updateCertDeposits"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 368,
+          "declaration": "updateCertDeposits"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 370,
+          "declaration": "updateCertDeposits"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 372,
+          "declaration": "updateCertDeposits"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 374,
+          "declaration": "updateCertDeposits"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 377,
+          "declaration": "updateProposalDeposits"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 381,
+          "declaration": "∪⁺"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 384,
+          "declaration": "updateDeposits"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Utxo.lagda.md",
+          "line": 385,
+          "declaration": "∘"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Certs.lagda.md",
+          "line": 41,
+          "declaration": "data DepositPurpose"
+        },
+        {
+          "file": "src/Ledger/Conway/Specification/Certs.lagda.md",
+          "line": 122,
+          "declaration": "data DCert"
+        }
+      ],
+      "agda": [
+        "Deposit.sound",
+        "Deposit.complete"
+      ],
+      "model": "CardanoDepositUpdate NodeSpec.DepositUpdate.committed",
+      "bridge": "Correspondence Conway.deposit",
+      "also": [
+        "CardanoDepositUpdate NodeSpec.DepositUpdate.certs_append",
+        "CardanoDepositUpdate NodeSpec.DepositUpdate.proposal_at",
+        "CardanoDepositUpdate NodeSpec.DepositUpdate.pool_at",
+        "CardanoDepositUpdate NodeSpec.DepositUpdate.remove_add",
+        "CardanoDepositUpdate NodeSpec.DepositUpdate.step_iff",
+        "CardanoDepositUpdate NodeSpec.DepositUpdate.pool_certs",
+        "CardanoDepositUpdate NodeSpec.DepositUpdate.pool_update",
+        "CardanoDepositUpdate NodeSpec.DepositUpdate.pool_retained",
+        "CardanoDepositUpdate NodeSpec.DepositUpdate.pool_charge",
+        "CardanoDepositUpdate NodeSpec.DepositUpdate.proposal_update",
+        "CardanoBatch NodeSpec.Batch.length",
+        "CardanoBatch NodeSpec.Batch.withdrawals",
+        "CardanoBatch NodeSpec.Batch.pool_fold",
+        "CardanoBatch NodeSpec.Batch.next_book",
+        "CardanoBatch NodeSpec.Batch.prepared",
+        "CardanoBatch NodeSpec.Batch.append",
+        "CardanoBatch NodeSpec.Batch.final_book",
+        "CardanoBatch NodeSpec.Batch.pool_at",
+        "CardanoBatch NodeSpec.Batch.fees",
+        "CardanoBatch NodeSpec.Batch.rejected",
+        "CardanoBatch NodeSpec.Batch.conserved"
+      ],
+      "review": "At any purpose, preserve absence and present zero separately. Add credential and DRep amounts, keep prior pool amounts, remove on deregistration. Proposal index equals tail length, tail first. Apply all certificates left to right after proposals. Faithful kind-specific identifiers, prices, amounts, proposal count, transaction ID, certificate order and deposit coin observation are required. No certificate validity claim."
     }
   }
 }

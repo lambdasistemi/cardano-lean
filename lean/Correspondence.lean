@@ -1,6 +1,11 @@
+import CardanoBatch
+import DepositGuard
+import CapitalGuard
 import CardanoDeposits
 import CardanoSequence
 import CardanoConservation
+import CardanoAccounting
+import CardanoDepositUpdate
 import CardanoFunding
 import FundingGuard
 import CardanoAligned
@@ -277,5 +282,17 @@ theorem generated {V O : Type} (key : Nat → Nat) (inj : Function.Injective key
 theorem funding {O : Type} (old : NodeSpec.Map.Lookup Nat O) (keys : List Nat) (k : Nat) (o : O) :
     (k, o) ∈ NodeSpec.Funding.entries old keys ↔ fundingGuard (k ∈ keys) (old k = some o) := by
   simp only [NodeSpec.Funding.entries_iff, fundingGuard]
+
+theorem capital {V O D : Type} (ops : NodeSpec.Fees.Operations V) (value : O → V)
+    (total : D → Nat) (keys : List Nat) (s : NodeSpec.Transition.State O D) (amount : Nat) :
+    NodeSpec.Conservation.capital ops value total keys s = amount ↔
+      capitalGuard (NodeSpec.Conservation.coins ops value s.utxo keys)
+        s.fees (total s.deposits) s.donations amount := by
+  simp only [NodeSpec.Conservation.capital, capitalGuard]
+
+theorem deposit (e : NodeSpec.DepositUpdate.Edit) (prior result : Option Nat) :
+    NodeSpec.DepositUpdate.applyEdit e prior = result ↔ depositGuard e prior result := by
+  cases e <;> cases prior <;>
+    simp [NodeSpec.DepositUpdate.applyEdit, depositGuard, depositEdit]
 
 end Conway
